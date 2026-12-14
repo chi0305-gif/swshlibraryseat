@@ -57,9 +57,20 @@ function doPost(e) {
   try { p = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, error: '資料格式錯誤'}); }
   return handle_(p);
 }
+function ensureSetup_() {           // 分頁不存在就自動建立（不必手動執行 setup）
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) fail_('這個 Apps Script 沒有綁定試算表：請從試算表的「擴充功能 → Apps Script」開啟並貼上程式');
+  if ([SHEET_BOOK, SHEET_PERIOD, SHEET_CLOSED, SHEET_ROSTER].some(n => !ss.getSheetByName(n))) setup();
+}
+function status_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return {ok: true, service: '圖書館座位預約後端運作中', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length};
+}
 function handle_(p) {
   try {
+    ensureSetup_();
     switch (p.action) {
+      case undefined: case '': case 'status': return out_(status_());
       case 'config': return out_(config_());
       case 'list':   return out_(list_(p));
       case 'book':   return out_(book_(p));
