@@ -3,44 +3,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>圖書館座位預約登記</title>
+<title>像素圖書館座位預約</title>
 <style>
-  :root{--bg:#f5f3ee;--card:#fff;--ink:#2b2b2b;--mute:#777;--free:#d9f0df;--free-b:#4aa365;--taken:#e4e4e4;--mine:#ffe08a;--sel:#8ec5ff;--accent:#2f6f4f}
+  :root{--bg:#2b2a33;--card:#fff;--ink:#2b2b2b;--mute:#777;--accent:#2f6f4f}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink)}
-  header{background:var(--accent);color:#fff;padding:14px 20px}
-  header h1{margin:0;font-size:20px}
-  main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:16px}
-  .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001}
+  body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f1eee6;color:var(--ink)}
+  header{background:var(--accent);color:#fff;padding:12px 20px}
+  header h1{margin:0;font-size:19px}
+  main{max-width:980px;margin:0 auto;padding:14px;display:grid;gap:14px}
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 1px 4px #0001}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   label{font-size:14px;color:var(--mute)}
   select,input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #ccc}
   button{cursor:pointer;background:var(--accent);color:#fff;border:none}
   button.ghost{background:#eee;color:var(--ink)}
   button.danger{background:#c0392b}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  .legend span{display:inline-flex;align-items:center;gap:4px;font-size:13px;margin-right:12px}
-  .legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid #0003}
-  .zone h3{margin:12px 0 8px;font-size:15px}
-  .grid{display:grid;gap:8px}
-  .seat{padding:10px 0;text-align:center;border-radius:8px;background:var(--free);border:2px solid var(--free-b);color:var(--ink);font-size:14px;position:relative}
-  .seat small{display:block;font-size:11px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 2px}
-  .seat.taken{background:var(--taken);border-color:#bbb;cursor:not-allowed;color:#888}
-  .seat.mine{background:var(--mine);border-color:#d4a017}
-  .seat.sel{background:var(--sel);border-color:#2b7bd1}
-  .table{background:#eadfc8;border-radius:10px;padding:10px}
+  .stat{font-size:14px;color:var(--mute)}
+  .legend{font-size:13px;margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:14px;height:14px;display:inline-block;border:2px solid #0004;border-radius:3px}
+  #stage{position:relative;margin-top:10px;background:var(--bg);border-radius:10px;padding:6px}
+  canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;touch-action:none;cursor:pointer}
+  #tip{position:absolute;pointer-events:none;background:#000c;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;display:none;white-space:nowrap;transform:translate(-50%,-130%)}
+  #hint{margin-top:8px;font-size:14px;min-height:22px}
+  .ctrl{display:flex;align-items:center;gap:18px;margin-top:8px;flex-wrap:wrap}
+  .dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:4px}
+  .dpad button{padding:0;font-size:18px;background:#4b4a58;touch-action:none;user-select:none}
+  .dpad .up{grid-column:2}.dpad .left{grid-row:2;grid-column:1}.dpad .down{grid-row:2;grid-column:2}.dpad .right{grid-row:2;grid-column:3}
+  #sit{padding:14px 26px;font-size:16px}
+  .msg{padding:8px 12px;border-radius:8px;font-size:14px;margin-top:8px}
+  .msg.ok{background:#e1f5e8;color:#1c5a35}.msg.err{background:#fde4e1;color:#8a2a1f}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
-  .msg{padding:8px 12px;border-radius:8px;font-size:14px}
-  .msg.ok{background:#e1f5e8;color:#1c5a35}.msg.err{background:#fde4e1;color:#8a2a1f}
   dialog{border:none;border-radius:12px;padding:20px;max-width:340px;width:92%}
   dialog::backdrop{background:#0006}
   dialog form{display:grid;gap:10px}
-  .stat{font-size:14px;color:var(--mute)}
 </style>
 </head>
 <body>
-<header><h1>📚 圖書館座位預約登記</h1></header>
+<header><h1>🏫 像素圖書館座位預約</h1></header>
 <main>
   <section class="card">
     <div class="row">
@@ -48,14 +49,28 @@
       <label>時段 <select id="slot"></select></label>
       <span class="stat" id="stat"></span>
     </div>
-    <div class="legend" style="margin-top:10px">
-      <span><i style="background:var(--free)"></i>可預約</span>
-      <span><i style="background:var(--taken)"></i>已被預約</span>
-      <span><i style="background:var(--mine)"></i>我的座位</span>
-      <span><i style="background:var(--sel)"></i>已選取</span>
+    <div class="legend">
+      <span><i style="background:#c8f0cf;border-color:#2e9e4f"></i>空椅子（可預約）</span>
+      <span><i style="background:#8a7bc8"></i>別人坐著</span>
+      <span><i style="background:#ffd54a;border-color:#b8860b"></i>我的座位</span>
+      <span>🧍 你是紅衣小人</span>
     </div>
-    <div id="msg" style="margin-top:10px"></div>
-    <div id="zones"></div>
+    <div id="stage">
+      <canvas id="cv" width="672" height="480"></canvas>
+      <div id="tip"></div>
+    </div>
+    <div id="hint"></div>
+    <div class="ctrl">
+      <div class="dpad">
+        <button class="up" data-d="up">▲</button>
+        <button class="left" data-d="left">◀</button>
+        <button class="down" data-d="down">▼</button>
+        <button class="right" data-d="right">▶</button>
+      </div>
+      <button id="sit">🪑 坐下預約</button>
+      <span class="stat">電腦：方向鍵／WASD 走路，空白鍵坐下。手機：用方向鈕，或直接點地圖上的位置自動走過去。</span>
+    </div>
+    <div id="msg"></div>
   </section>
 
   <section class="card">
@@ -91,15 +106,35 @@
 
 <script>
 // ===== 設定（可自行修改） =====
-const ZONES = [
-  {name:'自習區 A（靠窗）', prefix:'A', rows:3, cols:6},
-  {name:'自習區 B（中間）', prefix:'B', rows:3, cols:6},
-  {name:'討論區', prefix:'C', rows:2, cols:4},
-];
 const SLOTS = ['早上 08:00–12:00','下午 13:00–17:00','晚上 18:00–21:00'];
-const DAYS_AHEAD = 7;          // 可預約未來幾天
-const MAX_PER_SLOT = 1;        // 同一人同一時段最多預約幾個座位
+const DAYS_AHEAD = 7;            // 可預約未來幾天
+const MAX_PER_SLOT = 1;          // 同一人同一時段最多預約幾個座位
 const KEY = 'swsh-library-bookings-v1';
+const TABLE_X = [3, 9, 15];      // 每張桌子左邊的格子位置（每張桌子寬 3 格）
+const TABLE_ROWS = [{y:4, prefix:'A'}, {y:9, prefix:'B'}];   // 桌子所在的列；每桌上下各 3 張椅子
+const SPAWN = {x:10, y:13};      // 進門出生點
+
+// ===== 地圖 =====
+const TS = 32, W = 21, H = 15;
+const solid = Array.from({length:H},()=>Array(W).fill(false));
+const tables = [], seats = [], seatAtPos = new Map(), seatById = new Map();
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(y<=1 || x===0 || x===W-1 || (y===H-1 && x!==10)) solid[y][x]=true;   // 書櫃與牆
+}
+TABLE_ROWS.forEach(tr=>{
+  let n = 0;
+  TABLE_X.forEach(tx=>{
+    tables.push({x:tx, y:tr.y});
+    for(let i=0;i<3;i++){ solid[tr.y][tx+i]=true; }
+    for(let i=0;i<3;i++){
+      [[tr.y-1,'down'],[tr.y+1,'up']].forEach(([cy,face])=>{
+        n++;
+        const s = {id: tr.prefix+String(n).padStart(2,'0'), x:tx+i, y:cy, face};
+        seats.push(s); seatAtPos.set(cy*W+tx+i, s); seatById.set(s.id, s);
+      });
+    }
+  });
+});
 
 // ===== 資料 =====
 const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -107,67 +142,247 @@ const save = d => localStorage.setItem(KEY, JSON.stringify(d));
 const $ = id => document.getElementById(id);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const WD = '日一二三四五六';
-let selected = null, currentId = '';
+const mask = n => n.length<=1 ? n : n[0] + '○'.repeat(Math.max(1,n.length-2)) + (n.length>2?n[n.length-1]:'');
+let currentId = '', booked = new Map(), pendingSeat = null;
 
-function init(){
-  const today = new Date();
-  for(let i=0;i<DAYS_AHEAD;i++){
-    const d = new Date(today); d.setDate(d.getDate()+i);
-    const o = new Option(`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${i===0?' 今天':''}`, iso(d));
-    $('date').add(o);
-  }
-  SLOTS.forEach((s,i)=>$('slot').add(new Option(s,i)));
-  $('date').onchange=$('slot').onchange=()=>{selected=null;render()};
-  render();
+function refresh(){
+  const date=$('date').value, slot=+$('slot').value;
+  booked = new Map(load().filter(b=>b.date===date && b.slot===slot).map(b=>[b.seat,b]));
+  $('stat').textContent = `剩餘 ${seats.length-[...booked.keys()].filter(k=>seatById.has(k)).length} / ${seats.length} 個座位`;
+  updateHint();
 }
-
-function bookings(){ return load().filter(b=>b.date===$('date').value && b.slot==$('slot').value); }
-
-function render(){
-  const bs = bookings(), map = Object.fromEntries(bs.map(b=>[b.seat,b]));
-  let total = 0; const box = $('zones'); box.innerHTML='';
-  ZONES.forEach(z=>{
-    const wrap = document.createElement('div'); wrap.className='zone';
-    wrap.innerHTML = `<h3>${z.name}</h3>`;
-    const g = document.createElement('div'); g.className='grid table';
-    g.style.gridTemplateColumns = `repeat(${z.cols},1fr)`;
-    for(let r=0;r<z.rows;r++)for(let c=0;c<z.cols;c++){
-      const id = z.prefix + String(r*z.cols+c+1).padStart(2,'0'); total++;
-      const b = map[id], btn = document.createElement('button');
-      btn.className = 'seat' + (b ? (b.sid===currentId?' mine':' taken') : '') + (selected===id?' sel':'');
-      btn.innerHTML = id + (b ? `<small>${mask(b.name)}</small>` : '');
-      if(b) btn.disabled = true; else btn.onclick = ()=>pick(id);
-      g.appendChild(btn);
-    }
-    wrap.appendChild(g); box.appendChild(wrap);
-  });
-  $('stat').textContent = `剩餘 ${total-bs.length} / ${total} 個座位`;
-}
-
-const mask = n => n.length<=1 ? n : n[0] + '○'.repeat(n.length-2) + (n.length>2?n[n.length-1]:'○');
 const say = (t,ok=true)=>{ $('msg').innerHTML = t?`<div class="msg ${ok?'ok':'err'}">${t}</div>`:'' };
 
-function pick(id){
-  selected = id; render(); say('');
-  $('dtitle').textContent = `預約座位 ${id}`;
+// ===== 玩家 =====
+const player = {tx:SPAWN.x, ty:SPAWN.y, fx:SPAWN.x, fy:SPAWN.y, t:1, moving:false, dir:'up'};
+let path = [], walkTarget = null;
+const held = [];
+const DIRS = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
+const SPEED = 7;
+
+function blocked(x,y){
+  if(x<0||y<0||x>=W||y>=H||solid[y][x]) return true;
+  const s = seatAtPos.get(y*W+x);
+  if(s && booked.has(s.id) && !(x===player.tx && y===player.ty)) return true;
+  return false;
+}
+function respawn(){
+  Object.assign(player,{tx:SPAWN.x,ty:SPAWN.y,fx:SPAWN.x,fy:SPAWN.y,t:1,moving:false,dir:'up'});
+  path=[]; walkTarget=null; updateHint();
+}
+function findPath(gx,gy){
+  const sx=player.tx, sy=player.ty, key=(x,y)=>y*W+x;
+  const prev = new Map([[key(sx,sy),null]]), q=[[sx,sy]];
+  while(q.length){
+    const [x,y]=q.shift();
+    if(x===gx&&y===gy) break;
+    for(const [dx,dy] of Object.values(DIRS)){
+      const nx=x+dx, ny=y+dy, k=key(nx,ny);
+      if(prev.has(k)||blocked(nx,ny)) continue;
+      prev.set(k,[x,y]); q.push([nx,ny]);
+    }
+  }
+  if(!prev.has(key(gx,gy))) return null;
+  const out=[]; let c=[gx,gy];
+  while(c && !(c[0]===sx&&c[1]===sy)){ out.unshift(c); c=prev.get(key(c[0],c[1])); }
+  return out;
+}
+function update(dt){
+  if(player.moving){
+    player.t += dt*SPEED;
+    if(player.t>=1){ player.t=1; player.moving=false; player.fx=player.tx; player.fy=player.ty; arrive(); }
+  }
+  if(!player.moving){
+    let dirName = held.length ? held[held.length-1] : null, nx, ny;
+    if(dirName){ path=[]; walkTarget=null; }
+    else if(path.length){
+      const [px,py]=path[0];
+      dirName = Object.keys(DIRS).find(k=>player.tx+DIRS[k][0]===px && player.ty+DIRS[k][1]===py);
+      if(!dirName){ path=[]; }
+    }
+    if(dirName){
+      player.dir = dirName;
+      nx = player.tx+DIRS[dirName][0]; ny = player.ty+DIRS[dirName][1];
+      if(!blocked(nx,ny)){
+        player.fx=player.tx; player.fy=player.ty; player.tx=nx; player.ty=ny; player.t=0; player.moving=true;
+        if(path.length) path.shift();
+      } else path=[];
+    }
+  }
+}
+function arrive(){
+  updateHint();
+  if(!path.length && walkTarget){
+    const s = seatAtPos.get(player.ty*W+player.tx);
+    if(s && walkTarget===s.id) trySit();
+    walkTarget=null;
+  }
+}
+function curSeat(){ return player.moving ? null : seatAtPos.get(player.ty*W+player.tx); }
+function updateHint(){
+  const s = curSeat(), el=$('hint');
+  if(!s) el.textContent='👣 走到空椅子上，按「空白鍵」或點「坐下預約」。';
+  else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，這個位子已預約（${booked.get(s.id).name}）。`;
+  else el.textContent = `🪑 你站在空椅子 ${s.id} 上，按「空白鍵」或點「坐下預約」就能登記。`;
+}
+function trySit(){
+  const s = curSeat();
+  if(!s){ say('請先走到一張空椅子上。',false); return; }
+  if(booked.has(s.id)){ say(`${s.id} 已經有人預約了。`,false); return; }
+  pendingSeat = s.id;
+  $('dtitle').textContent = `預約座位 ${s.id}`;
   $('fid').value = currentId || ''; $('fname').value = '';
+  held.length=0; path=[]; say('');
   $('dlg').showModal();
 }
-$('dcancel').onclick = ()=>{ $('dlg').close(); selected=null; render(); };
+$('sit').onclick = trySit;
+$('dcancel').onclick = ()=>$('dlg').close();
 $('form').onsubmit = e=>{
   e.preventDefault();
-  const sid = $('fid').value.trim(), name = $('fname').value.trim();
-  if(!sid || !name) return;
+  const sid=$('fid').value.trim(), name=$('fname').value.trim();
+  if(!sid||!name||!pendingSeat) return;
   const date=$('date').value, slot=+$('slot').value, all=load();
-  if(all.some(b=>b.date===date&&b.slot===slot&&b.seat===selected)){ say('這個座位剛被預約了，請重新選擇。',false); $('dlg').close(); selected=null; render(); return; }
+  if(all.some(b=>b.date===date&&b.slot===slot&&b.seat===pendingSeat)){ say('這個座位剛被預約了，請換一張。',false); $('dlg').close(); refresh(); return; }
   if(all.filter(b=>b.date===date&&b.slot===slot&&b.sid===sid).length>=MAX_PER_SLOT){
-    say(`同一時段最多只能預約 ${MAX_PER_SLOT} 個座位，請先取消原有預約。`,false); $('dlg').close(); selected=null; render(); return; }
-  all.push({date,slot,seat:selected,sid,name,at:new Date().toISOString()});
-  save(all); currentId = sid; $('qid').value = sid;
-  say(`✅ 預約成功：${date} ${SLOTS[slot]} 座位 ${selected}（${name}）`);
-  $('dlg').close(); selected=null; render(); showMine(sid);
+    say(`同一時段最多只能預約 ${MAX_PER_SLOT} 個座位，請先取消原有預約。`,false); $('dlg').close(); return; }
+  all.push({date,slot,seat:pendingSeat,sid,name,at:new Date().toISOString()});
+  save(all); currentId=sid; $('qid').value=sid;
+  say(`✅ 預約成功：${date} ${SLOTS[slot]} 座位 ${pendingSeat}（${name}）`);
+  $('dlg').close(); refresh(); showMine(sid);
 };
 
+// ===== 輸入 =====
+const KEYMAP = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+const typing = t => t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
+addEventListener('keydown',e=>{
+  if($('dlg').open || typing(e.target)) return;
+  const d=KEYMAP[e.key];
+  if(d){ e.preventDefault(); if(!held.includes(d)) held.push(d); }
+  else if(e.key===' '||e.key==='Enter'){ if(e.target.tagName==='BUTTON') return; e.preventDefault(); trySit(); }
+});
+addEventListener('keyup',e=>{ const d=KEYMAP[e.key]; if(d){ const i=held.indexOf(d); if(i>=0) held.splice(i,1); } });
+addEventListener('blur',()=>held.length=0);
+document.querySelectorAll('.dpad button').forEach(b=>{
+  const d=b.dataset.d;
+  const on=e=>{ e.preventDefault(); if(!held.includes(d)) held.push(d); };
+  const off=()=>{ const i=held.indexOf(d); if(i>=0) held.splice(i,1); };
+  b.addEventListener('pointerdown',on);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off));
+});
+
+const cv=$('cv'), ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false;
+function tileFromEvent(e){
+  const r=cv.getBoundingClientRect();
+  return [Math.floor((e.clientX-r.left)/r.width*W), Math.floor((e.clientY-r.top)/r.height*H)];
+}
+cv.addEventListener('click',e=>{
+  if(player.moving) return;
+  const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
+  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${mask(b.name)}）。`,false); return; }
+  if(x===player.tx&&y===player.ty){ if(s) trySit(); return; }
+  const p=findPath(x,y);
+  if(!p){ return; }
+  path=p; walkTarget = s ? s.id : null; held.length=0; say('');
+});
+const tip=$('tip');
+cv.addEventListener('mousemove',e=>{
+  const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
+  if(!s){ tip.style.display='none'; return; }
+  const b=booked.get(s.id);
+  tip.textContent = b ? `${s.id}｜${b.sid===currentId?'我':mask(b.name)}` : `${s.id}｜空位，點一下走過去`;
+  const r=cv.getBoundingClientRect(), st=$('stage').getBoundingClientRect();
+  tip.style.left = (e.clientX-st.left)+'px'; tip.style.top=(e.clientY-st.top)+'px'; tip.style.display='block';
+});
+cv.addEventListener('mouseleave',()=>tip.style.display='none');
+
+// ===== 繪圖 =====
+const R=(x,y,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),w,h); };
+const SKIN=['#f2c9a0','#e0ac80','#c68a5c','#f7d7b5'];
+const HAIR=['#2a1d14','#5a3a1f','#a0522d','#1c1c24','#d8b25a'];
+const SHIRT=['#5a8fd8','#8a7bc8','#e0833a','#4aa37a','#c25aa0','#6f7f8f','#d9b43a'];
+const hash = s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return h; };
+function look(sid){ const h=hash(sid); return {skin:SKIN[h%4],hair:HAIR[(h>>3)%5],shirt:SHIRT[(h>>6)%7]}; }
+const ME = {skin:'#f2c9a0',hair:'#2a1d14',shirt:'#d83a3a'};
+
+function person(x,y,c,dir,sit){
+  ctx.fillStyle='#0003'; ctx.fillRect(x+8,y+25,16,4);
+  const by = sit?17:15, bh = sit?9:12;
+  R(x+9,y+by,14,bh,c.shirt);
+  R(x+7,y+by+1,3,bh-3,c.shirt); R(x+22,y+by+1,3,bh-3,c.shirt);     // 手
+  if(!sit){ R(x+10,y+27,5,3,'#3a3a4a'); R(x+17,y+27,5,3,'#3a3a4a'); }
+  R(x+10,y+4,12,11,c.skin);
+  if(dir==='up') R(x+10,y+3,12,11,c.hair); else R(x+10,y+3,12,4,c.hair);
+  if(dir==='down'){ R(x+13,y+9,2,3,'#222'); R(x+18,y+9,2,3,'#222'); }
+  if(dir==='left'){ R(x+11,y+9,2,3,'#222'); R(x+10,y+3,12,4,c.hair); R(x+19,y+4,3,8,c.hair); }
+  if(dir==='right'){ R(x+19,y+9,2,3,'#222'); R(x+10,y+3,12,4,c.hair); R(x+10,y+4,3,8,c.hair); }
+}
+function chair(x,y,face,state,t){
+  R(x+6,y+6,20,20,'#9a6a3a'); R(x+7,y+7,18,18,'#b98550');
+  if(face==='down') R(x+6,y+3,20,5,'#6e4624'); else R(x+6,y+24,20,5,'#6e4624');
+}
+function drawBook(x,y,i){ const cs=['#c0392b','#2e86c1','#27ae60','#f1c40f','#8e44ad','#e67e22','#16a085']; return cs[(x*7+y*3+i)%cs.length]; }
+function shelf(x,y){
+  const px=x*TS, py=y*TS;
+  R(px,py,TS,TS,'#5a3a22');
+  for(let r=0;r<3;r++){
+    R(px+2,py+3+r*10,TS-4,8,'#3a2412');
+    for(let i=0;i<7;i++){ const h=5+((x+i+r*3+y)%3); R(px+3+i*4,py+3+r*10+(8-h),3,h,drawBook(x,y,i+r*2)); }
+  }
+}
+function render(time){
+  // 地板
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++) R(x*TS,y*TS,TS,TS,(x+y)%2?'#e8d9b8':'#e1d0aa');
+  // 地毯
+  TABLE_ROWS.forEach(tr=>TABLE_X.forEach(tx=>{
+    R((tx-1)*TS,(tr.y-2)*TS,5*TS,5*TS,'#bcd5c4'); R((tx-1)*TS+3,(tr.y-2)*TS+3,5*TS-6,5*TS-6,'#c9e0d0');
+  }));
+  // 牆與書櫃
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(solid[y][x]){
+    if(y<=1||x===0||x===W-1) shelf(x,y);
+    else { R(x*TS,y*TS,TS,TS,'#7a6a58'); R(x*TS,y*TS,TS,4,'#8e7e6a'); }
+  }
+  // 入口
+  R(10*TS,14*TS,TS,TS,'#a33'); R(10*TS+3,14*TS+3,TS-6,TS-6,'#c55');
+  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('入口',10*TS+16,14*TS+20);
+  // 桌子
+  tables.forEach((t,ti)=>{
+    const x=t.x*TS,y=t.y*TS;
+    R(x,y+2,3*TS,TS,'#5a3a1f'); R(x+2,y+2,3*TS-4,TS-4,'#c28a52'); R(x+2,y+2,3*TS-4,5,'#d49c62');
+    R(x+10,y+9,12,10,'#e9e9ee'); R(x+11,y+10,10,7,'#5a6acf');                         // 筆電
+    R(x+TS+8,y+10,8,10,'#2e86c1'); R(x+TS+17,y+12,7,8,'#c0392b');                      // 書
+    R(x+2*TS+10,y+9,12,10,(ti%2)?'#e9e9ee':'#f7f0d0');
+  });
+  // 椅子、人
+  const pOnSeat = curSeat();
+  seats.forEach(s=>{
+    const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&b.sid===currentId;
+    chair(x,y,s.face);
+    if(!b){
+      const a=0.5+0.5*Math.sin(time/300+s.x);
+      ctx.strokeStyle=`rgba(46,158,79,${0.5+0.5*a})`; ctx.lineWidth=2; ctx.strokeRect(x+4,y+4,TS-8,TS-8);
+      ctx.fillStyle='#5a3a1a'; ctx.font='bold 9px monospace'; ctx.textAlign='center'; ctx.fillText(s.id,x+16,y+19);
+    } else {
+      if(mine){ R(x+2,y+2,TS-4,TS-4,'#ffd54a66'); }
+      person(x,y,mine?ME:look(b.sid),s.face,true);
+      if(mine){ ctx.strokeStyle='#d4a017'; ctx.lineWidth=2; ctx.strokeRect(x+3,y+3,TS-6,TS-6);
+        ctx.fillStyle='#8a5a00'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('我',x+16,y+(s.face==='down'?-0:TS+10)); }
+    }
+  });
+  // 玩家（坐在自己預約的椅子上時，已由上方的坐姿小人取代）
+  const sitting = pOnSeat && booked.has(pOnSeat.id);
+  if(!sitting){
+    const t=player.moving?player.t:1, e=t*t*(3-2*t);
+    const px=(player.fx+(player.tx-player.fx)*e)*TS, py=(player.fy+(player.ty-player.fy)*e)*TS;
+    const bob = player.moving ? Math.abs(Math.sin(t*Math.PI*2))*2 : 0;
+    person(px,py-bob,ME,player.dir,false);
+  }
+  // 自動行走目標
+  if(path.length){ const g=path[path.length-1]; ctx.strokeStyle='#fff'; ctx.setLineDash([4,3]); ctx.lineWidth=2; ctx.strokeRect(g[0]*TS+3,g[1]*TS+3,TS-6,TS-6); ctx.setLineDash([]); }
+}
+let last=performance.now();
+function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; update(dt); render(now); requestAnimationFrame(loop); }
+
+// ===== 查詢 / 管理 =====
 function showMine(sid){
   const list = load().filter(b=>b.sid===sid).sort((a,b)=>a.date.localeCompare(b.date)||a.slot-b.slot);
   $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時段</th><th>座位</th><th></th></tr>${
@@ -177,12 +392,11 @@ function showMine(sid){
     const [d,s,seat]=btn.dataset.k.split('|');
     if(!confirm(`確定取消 ${d} ${SLOTS[+s]} 座位 ${seat}？`)) return;
     save(load().filter(b=>!(b.date===d&&b.slot==s&&b.seat===seat&&b.sid===sid)));
-    say('已取消預約。'); render(); showMine(sid);
+    say('已取消預約。'); refresh(); showMine(sid);
   });
 }
-$('qbtn').onclick = ()=>{ const sid=$('qid').value.trim(); if(!sid) return; currentId=sid; showMine(sid); render(); };
+$('qbtn').onclick = ()=>{ const sid=$('qid').value.trim(); if(!sid) return; currentId=sid; showMine(sid); refresh(); };
 $('qid').onkeydown = e=>{ if(e.key==='Enter') $('qbtn').click(); };
-
 $('csv').onclick = ()=>{
   const rows = [['日期','時段','座位','學號','姓名','登記時間'],...load().map(b=>[b.date,SLOTS[b.slot],b.seat,b.sid,b.name,b.at])];
   const csv = '﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -190,11 +404,23 @@ $('csv').onclick = ()=>{
   a.download = 'library-bookings.csv'; a.click();
 };
 $('purge').onclick = ()=>{
-  const t = iso(new Date()), all = load(), keep = all.filter(b=>b.date>=t);
+  const t=iso(new Date()), all=load(), keep=all.filter(b=>b.date>=t);
   if(!confirm(`將刪除 ${all.length-keep.length} 筆已過期預約，確定嗎？`)) return;
-  save(keep); render(); say('已清除過期預約。');
+  save(keep); refresh(); say('已清除過期預約。');
 };
-init();
+addEventListener('storage',refresh);
+
+// ===== 啟動 =====
+(function init(){
+  const today=new Date();
+  for(let i=0;i<DAYS_AHEAD;i++){
+    const d=new Date(today); d.setDate(d.getDate()+i);
+    $('date').add(new Option(`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${i===0?' 今天':''}`, iso(d)));
+  }
+  SLOTS.forEach((s,i)=>$('slot').add(new Option(s,i)));
+  $('date').onchange=$('slot').onchange=e=>{ e.target.blur(); refresh(); respawn(); };
+  refresh(); requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>
