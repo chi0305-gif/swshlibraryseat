@@ -90,8 +90,8 @@
     <div id="mine" style="margin-top:10px"></div>
   </section>
 
-  <section class="card">
-    <h2>🛠 管理</h2>
+  <section class="card" id="adminCard">
+    <h2>🛠 管理（單機測試模式）</h2>
     <div class="row">
       <button class="ghost" id="csv">匯出全部預約 CSV</button>
       <button class="danger" id="purge">清除已過期預約</button>
@@ -119,15 +119,18 @@
 
 <script>
 // ===== 設定（可自行修改） =====
+// ★ 預約資料要存到 Google 試算表：把 Apps Script「網頁應用程式」的網址貼在下面（做法見 apps-script/設定教學.md）。
+//   留空 = 單機測試模式（資料只存在這台電腦的瀏覽器，別人看不到）。
+const API_URL = '';
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 // ★ 圖書館只在「段考自習日」開放（平常不開放），而且只開放週一～週五。
 //   學生隨時都可以上來預約這些自習日的座位。請把下面改成學校實際的自習日期：
-const EXAM_PERIODS = [
+let EXAM_PERIODS = [   // 只有「單機測試模式」會用這裡；連到試算表時，自習日改在試算表的「自習日」分頁
   {name:'自習日 1/11–1/14', from:'2027-01-11', to:'2027-01-14'},    // 週一～週四
   {name:'自習日 1/18–1/19', from:'2027-01-18', to:'2027-01-19'},    // 週一～週二
   // 之後的段考自習日照這個格式往下新增（日期格式 YYYY-MM-DD）
 ];
-const CLOSED_DATES = [];         // 自習日期間內臨時休館的日期，例如國定假日：['2027-01-13']
+let CLOSED_DATES = [];           // 自習日期間內臨時休館的日期，例如國定假日：['2027-01-13']
 const KEY = 'swsh-library-bookings-v4';   // v4：班級＋學號＋姓名＋起訖時間（舊版測試資料仍保留在瀏覽器，不會被刪除）
 // 地圖：左牆＝窗戶、右牆＝書櫃、正前方（上方）＝窗戶，入口在下方；中間是走道
 // 左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
@@ -183,7 +186,55 @@ const fmtDate = v => { const [y,m,d]=v.split('-').map(Number); return `${m}月${
 const overlap = (a,b) => toMin(a.start)<toMin(b.end) && toMin(b.start)<toMin(a.end);
 const TIMES = []; for(let m=toMin(OPEN); m<=toMin(CLOSE); m+= (m===toMin(OPEN)?STEP+0:STEP)){ TIMES.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')); }
 let who = null, booked = new Map(), pendingSeat = null, skyIdx = 0, closedNow = false;   // who = {sid,name}：目前使用者
-const isMine = b => who && b.sid===who.sid && b.name===who.name;
+const isMine = b => !!b.mine;
+const esc = t => String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ===== 資料存取：有填 API_URL 就連到 Google 試算表；沒填就存在這台電腦的瀏覽器 =====
+const USE_API = !!API_URL.trim();
+async function api(action, payload={}){
+  let j;
+  try{
+    // 用純文字送出（不觸發瀏覽器的預檢請求），Apps Script 才收得到
+    const r = await fetch(API_URL.trim(), {method:'POST', body:JSON.stringify({action,...payload})});
+    j = await r.json();
+  }catch(e){ throw new Error('連線失敗，請檢查網路後再試一次'); }
+  if(!j.ok) throw new Error(j.error||'系統發生錯誤');
+  return j;
+}
+const mineOf = b => !!(who && b.sid===who.sid && b.name===who.name);
+function localBook(nb){                      // 單機測試模式的檢查（連線模式由後端檢查）
+  const all=load();
+  if(all.some(b=>b.seat===nb.seat && b.date===nb.date && overlap(b,nb))) throw new Error(`${nb.seat} 在這段時間已被預約，請換一個時間或座位。`);
+  if(all.some(b=>b.sid===nb.sid && b.name!==nb.name)) throw new Error('這個學號已登記為其他姓名，請確認學號與姓名是否正確。');
+  const dup=all.find(b=>b.sid===nb.sid && b.date===nb.date && overlap(b,nb));
+  if(dup) throw new Error(`你在這段時間已預約了 ${dup.seat}（${dup.start}–${dup.end}），請先取消再預約。`);
+  all.push({...nb, at:new Date().toISOString()}); save(all);
+}
+const store = {
+  async config(){ return USE_API ? api('config') : {periods:EXAM_PERIODS, closed:CLOSED_DATES}; },
+  async day(date){
+    if(USE_API) return (await api('list',{date, sid:who&&who.sid, name:who&&who.name})).bookings.map(b=>({...b,date}));
+    return load().filter(b=>b.date===date).map(b=>({date:b.date,seat:b.seat,start:b.start,end:b.end,cls:b.cls,name:b.name,mine:mineOf(b)}));
+  },
+  async book(b){ if(USE_API) await api('book',b); else localBook(b); },
+  async mine(){
+    if(USE_API) return (await api('mine',{sid:who.sid,name:who.name})).bookings;
+    return load().filter(mineOf).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  },
+  async cancel(date,start,seat){
+    if(USE_API){ await api('cancel',{date,start,seat,sid:who.sid,name:who.name}); return; }
+    save(load().filter(b=>!(b.date===date&&b.start===start&&b.seat===seat&&mineOf(b))));
+  },
+};
+let dayCache = [], dayTok = 0;
+async function loadDay(){                    // 重新抓目前選的那一天的預約
+  const date=$('date').value;
+  if(!date){ dayCache=[]; refresh(); return; }
+  const tok=++dayTok, rows=await store.day(date);
+  if(tok!==dayTok) return;
+  dayCache=rows; refresh();
+}
+const reload = () => loadDay().catch(e=>say(esc(e.message),false));
 const view = () => ({date:$('date').value, start:$('tstart').value, end:$('tend').value});
 
 // 哪些日子可以預約：自習日（段考期間）∩ 週一～週五 − 休館日；已過去的日子不列
@@ -202,7 +253,7 @@ function openDays(){
 function refresh(){
   const v=view(); skyIdx = toMin(v.start)<toMin('18:30') ? 0 : 1;
   booked = new Map();
-  load().filter(b=>b.date===v.date && overlap(b,v)).forEach(b=>{ if(!booked.has(b.seat) || isMine(b)) booked.set(b.seat,b); });
+  dayCache.filter(b=>b.date===v.date && overlap(b,v)).forEach(b=>{ if(!booked.has(b.seat) || isMine(b)) booked.set(b.seat,b); });
   const left = seats.length-[...booked.keys()].filter(k=>seatById.has(k)).length;
   $('stat').innerHTML = `<span id="count">剩餘 ${left} / ${seats.length} 個座位</span>`;
   updateHint();
@@ -301,24 +352,22 @@ function trySit(){
 $('sit').onclick = trySit;
 $('dcancel').onclick = ()=>$('dlg').close();
 const derr = t => { $('derr').innerHTML = `<div class="msg err">${t}</div>`; };
-$('form').onsubmit = e=>{
+$('form').onsubmit = async e=>{
   e.preventDefault();
   const cls=$('fcls').value.trim(), sid=$('fsid').value.trim(), name=$('fname').value.trim();
   const nb={date:$('fdate').value, start:$('fstart').value, end:$('fend').value};
   if(!cls||!sid||!name||!pendingSeat) return;
   if(toMin(nb.start)<toMin(OPEN) || toMin(nb.end)>toMin(CLOSE)){ derr(`預約時間只能在 ${OPEN}–${CLOSE} 之間。`); return; }
   if(toMin(nb.end)<=toMin(nb.start)){ derr('結束時間要晚於開始時間。'); return; }
-  const all=load();
-  if(all.some(b=>b.seat===pendingSeat && b.date===nb.date && overlap(b,nb))){ derr(`${pendingSeat} 在這段時間已被預約，請換一個時間或座位。`); return; }
-  const other = all.find(b=>b.sid===sid && b.name!==name);
-  if(other){ derr('這個學號已登記為其他姓名，請確認學號與姓名是否正確。'); return; }
-  const dup = all.find(b=>b.sid===sid && b.date===nb.date && overlap(b,nb));
-  if(dup){ derr(`你在這段時間已預約了 ${dup.seat}（${dup.start}–${dup.end}），請先取消再預約。`); return; }
-  all.push({...nb, seat:pendingSeat, cls, sid, name, at:new Date().toISOString()});
-  save(all); who={cls,sid,name}; $('qsid').value=sid; $('qname').value=name;
-  $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
-  say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}（${cls} ${sid} ${name}）`);
-  $('dlg').close(); refresh(); showMine();
+  const btn=$('form').querySelector('[type=submit]'); btn.disabled=true; btn.textContent='送出中…';
+  try{
+    await store.book({...nb, seat:pendingSeat, cls, sid, name});
+    who={cls,sid,name}; $('qsid').value=sid; $('qname').value=name;
+    $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
+    say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}（${esc(cls)} ${esc(sid)} ${esc(name)}）`);
+    $('dlg').close(); await loadDay(); showMine();
+  }catch(err){ derr(esc(err.message)); reload(); }
+  finally{ btn.disabled=false; btn.textContent='確認預約'; }
 };
 
 // ===== 輸入 =====
@@ -348,7 +397,7 @@ function tileFromEvent(e){
 cv.addEventListener('click',e=>{
   if(player.moving) return;
   const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
-  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${isMine(b)?'我':b.cls+' '+mask(b.name)}，${b.start}–${b.end}）。`,false); return; }
+  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${isMine(b)?'我':esc(b.cls)+' '+esc(mask(b.name))}，${b.start}–${b.end}）。`,false); return; }
   if(x===player.tx&&y===player.ty){ if(s) trySit(); return; }
   const p=findPath(x,y);
   if(!p){ return; }
@@ -571,20 +620,27 @@ let last=performance.now();
 function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; update(dt); render(now); requestAnimationFrame(loop); }
 
 // ===== 查詢 / 管理 =====
-function showMine(){
+async function showMine(){
   if(!who){ $('mine').innerHTML=''; return; }
-  const list = load().filter(isMine).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  $('mine').innerHTML='<span class="stat">查詢中…</span>';
+  let list;
+  try{ list = await store.mine(); }catch(e){ $('mine').innerHTML=`<span class="stat">${esc(e.message)}</span>`; return; }
   $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時間</th><th>座位</th><th></th></tr>${
-    list.map(b=>`<tr><td>${fmtDate(b.date)}</td><td>${b.start}–${b.end}</td><td>${b.seat}</td><td><button class="danger" data-k="${b.date}|${b.start}|${b.seat}">取消</button></td></tr>`).join('')}</table>`
+    list.map(b=>`<tr><td>${fmtDate(b.date)}</td><td>${b.start}–${b.end}</td><td>${esc(b.seat)}</td><td><button class="danger" data-k="${esc(b.date)}|${esc(b.start)}|${esc(b.seat)}">取消</button></td></tr>`).join('')}</table>`
     : '<span class="stat">查無預約紀錄。</span>';
-  $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=()=>{
+  $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=async()=>{
     const [d,st,seat]=btn.dataset.k.split('|');
     if(!confirm(`確定取消 ${fmtDate(d)} ${st} 座位 ${seat}？`)) return;
-    save(load().filter(b=>!(b.date===d&&b.start===st&&b.seat===seat&&isMine(b))));
-    say('已取消預約。'); refresh(); showMine();
+    btn.disabled=true;
+    try{ await store.cancel(d,st,seat); say('已取消預約。'); await loadDay(); showMine(); }
+    catch(e){ btn.disabled=false; say(esc(e.message),false); }
   });
 }
-$('qbtn').onclick = ()=>{ const sid=$('qsid').value.trim(), name=$('qname').value.trim(); if(!sid||!name){ $('mine').innerHTML='<span class="stat">請輸入學號和姓名。</span>'; return; } who={sid,name}; showMine(); refresh(); };
+$('qbtn').onclick = async ()=>{
+  const sid=$('qsid').value.trim(), name=$('qname').value.trim();
+  if(!sid||!name){ $('mine').innerHTML='<span class="stat">請輸入學號和姓名。</span>'; return; }
+  who={sid,name}; await showMine(); reload();
+};
 $('qname').onkeydown = $('qsid').onkeydown = e=>{ if(e.key==='Enter') $('qbtn').click(); };
 $('csv').onclick = ()=>{
   const rows = [['日期','開始','結束','座位','班級','學號','姓名','登記時間'],...load().map(b=>[b.date,b.start,b.end,b.seat,b.cls,b.sid,b.name,b.at])];
@@ -595,25 +651,17 @@ $('csv').onclick = ()=>{
 $('purge').onclick = ()=>{
   const t=iso(new Date()), all=load(), keep=all.filter(b=>b.date>=t);
   if(!confirm(`將刪除 ${all.length-keep.length} 筆已過期預約，確定嗎？`)) return;
-  save(keep); refresh(); say('已清除過期預約。');
+  save(keep); reload(); say('已清除過期預約。');
 };
-addEventListener('storage',refresh);
+addEventListener('storage',()=>{ if(!USE_API) reload(); });
 
 // ===== 啟動 =====
-(function init(){
-  const days=openDays();
-  days.forEach(({d})=>$('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, iso(d))));
-  const todayStr=iso(new Date());
-  if(days.length){
-    const ds=days.map(({d})=>`${d.getMonth()+1}/${d.getDate()}`).join('、');
-    $('note').textContent=`📅 圖書館自習日：${ds}（每天 ${OPEN}–${CLOSE}），現在就可以預約這幾天的座位。地圖顯示的是你選的這段時間裡還有哪些空位。`;
-  } else {
-    closedNow=true; $('date').add(new Option('目前不開放','')); $('date').disabled=true;
-    ['tstart','tend'].forEach(id=>$(id).disabled=true); $('sit').disabled=true;
-    const nxt=EXAM_PERIODS.filter(p=>p.to>=todayStr).sort((a,b)=>a.from.localeCompare(b.from))[0];
-    $('note').innerHTML=`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${nxt?`下一次自習日：<b>${nxt.name}</b>（${nxt.from} ～ ${nxt.to}）。`:'尚未公布下一次段考自習日期。'}`;
-  }
-  fillSelects();
+function setClosed(html){
+  closedNow=true; $('date').innerHTML=''; $('date').add(new Option('目前不開放','')); $('date').disabled=true;
+  ['tstart','tend'].forEach(id=>$(id).disabled=true); $('sit').disabled=true; $('note').innerHTML=html;
+}
+(async function init(){
+  if(USE_API) $('adminCard').style.display='none';
   ['tstart','fstart'].forEach(id=>TIMES.slice(0,-1).forEach(t=>$(id).add(new Option(t,t))));   // 開始：17:50–20:20
   ['tend','fend'].forEach(id=>TIMES.slice(1).forEach(t=>$(id).add(new Option(t,t))));          // 結束：18:00–20:30
   $('tstart').value=$('fstart').value=OPEN; $('tend').value=$('fend').value=CLOSE;
@@ -623,10 +671,31 @@ addEventListener('storage',refresh);
   };
   $('tstart').onchange=e=>{ fix('tstart','tend','start'); e.target.blur(); refresh(); respawn(); };
   $('tend').onchange=e=>{ fix('tstart','tend','end'); e.target.blur(); refresh(); respawn(); };
-  $('date').onchange=e=>{ e.target.blur(); refresh(); respawn(); };
+  $('date').onchange=e=>{ e.target.blur(); dayCache=[]; refresh(); respawn(); reload(); };
   $('fstart').onchange=()=>fix('fstart','fend','start');
   $('fend').onchange=()=>fix('fstart','fend','end');
-  refresh(); requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
+
+  $('note').textContent='⏳ 載入中…'; $('sit').disabled=true;
+  try{
+    const c=await store.config(); EXAM_PERIODS=c.periods; CLOSED_DATES=c.closed;
+  }catch(e){
+    setClosed(`⚠️ 連不上預約系統：${esc(e.message)}　<button id="retry">重新載入</button>`);
+    $('retry').onclick=()=>location.reload(); return;
+  }
+  const days=openDays(), todayStr=iso(new Date());
+  if(!days.length){
+    const nxt=EXAM_PERIODS.filter(p=>p.to>=todayStr).sort((a,b)=>a.from.localeCompare(b.from))[0];
+    setClosed(`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${nxt?`下一次自習日：<b>${esc(nxt.name)}</b>（${esc(nxt.from)} ～ ${esc(nxt.to)}）。`:'尚未公布下一次段考自習日期。'}`);
+    refresh(); return;
+  }
+  days.forEach(({d})=>$('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, iso(d))));
+  fillSelects();
+  const ds=days.map(({d})=>`${d.getMonth()+1}/${d.getDate()}`).join('、');
+  $('note').textContent=`📅 圖書館自習日：${ds}（每天 ${OPEN}–${CLOSE}），現在就可以預約這幾天的座位。地圖顯示的是你選的這段時間裡還有哪些空位。`;
+  $('sit').disabled=false;
+  await reload();
+  setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
 </body>
