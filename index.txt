@@ -56,7 +56,7 @@
       <span>🧍 你是紅衣小人</span>
     </div>
     <div id="stage">
-      <canvas id="cv" width="672" height="480"></canvas>
+      <canvas id="cv" width="672" height="512"></canvas>
       <div id="tip"></div>
     </div>
     <div id="hint"></div>
@@ -109,29 +109,29 @@
 const SLOTS = ['早上 08:00–12:00','下午 13:00–17:00','晚上 18:00–21:00'];
 const DAYS_AHEAD = 7;            // 可預約未來幾天
 const MAX_PER_SLOT = 1;          // 同一人同一時段最多預約幾個座位
-const KEY = 'swsh-library-bookings-v1';
-const TABLE_X = [3, 9, 15];      // 每張桌子左邊的格子位置（每張桌子寬 3 格）
-const TABLE_ROWS = [{y:4, prefix:'A'}, {y:9, prefix:'B'}];   // 桌子所在的列；每桌上下各 3 張椅子
-const SPAWN = {x:10, y:13};      // 進門出生點
+const KEY = 'swsh-library-bookings-v2';   // v2：60 席新座位配置（舊版測試資料仍保留在瀏覽器，不會被刪除）
+// 中間是走道，左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
+// 座位編號：A01–A05 為桌子上側（由左到右），A06–A10 為下側（與 A01–A05 面對面）
+const TABLE_LEN = 5;
+const TABLES = [
+  {x:3,  y:4,  prefix:'A'}, {x:3,  y:8,  prefix:'B'}, {x:3,  y:12, prefix:'C'},   // 走道左側
+  {x:13, y:4,  prefix:'D'}, {x:13, y:8,  prefix:'E'}, {x:13, y:12, prefix:'F'},   // 走道右側
+];
+const SPAWN = {x:10, y:14};      // 進門出生點
 
 // ===== 地圖 =====
-const TS = 32, W = 21, H = 15;
+const TS = 32, W = 21, H = 16;
 const solid = Array.from({length:H},()=>Array(W).fill(false));
-const tables = [], seats = [], seatAtPos = new Map(), seatById = new Map();
+const seats = [], seatAtPos = new Map(), seatById = new Map();
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   if(y<=1 || x===0 || x===W-1 || (y===H-1 && x!==10)) solid[y][x]=true;   // 書櫃與牆
 }
-TABLE_ROWS.forEach(tr=>{
-  let n = 0;
-  TABLE_X.forEach(tx=>{
-    tables.push({x:tx, y:tr.y});
-    for(let i=0;i<3;i++){ solid[tr.y][tx+i]=true; }
-    for(let i=0;i<3;i++){
-      [[tr.y-1,'down'],[tr.y+1,'up']].forEach(([cy,face])=>{
-        n++;
-        const s = {id: tr.prefix+String(n).padStart(2,'0'), x:tx+i, y:cy, face};
-        seats.push(s); seatAtPos.set(cy*W+tx+i, s); seatById.set(s.id, s);
-      });
+TABLES.forEach(t=>{
+  for(let i=0;i<TABLE_LEN;i++) solid[t.y][t.x+i]=true;
+  [[t.y-1,'down',0],[t.y+1,'up',TABLE_LEN]].forEach(([cy,face,off])=>{
+    for(let i=0;i<TABLE_LEN;i++){
+      const s = {id: t.prefix+String(off+i+1).padStart(2,'0'), x:t.x+i, y:cy, face};
+      seats.push(s); seatAtPos.set(cy*W+t.x+i, s); seatById.set(s.id, s);
     }
   });
 });
@@ -333,24 +333,29 @@ function render(time){
   // 地板
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) R(x*TS,y*TS,TS,TS,(x+y)%2?'#e8d9b8':'#e1d0aa');
   // 地毯
-  TABLE_ROWS.forEach(tr=>TABLE_X.forEach(tx=>{
-    R((tx-1)*TS,(tr.y-2)*TS,5*TS,5*TS,'#bcd5c4'); R((tx-1)*TS+3,(tr.y-2)*TS+3,5*TS-6,5*TS-6,'#c9e0d0');
-  }));
+  TABLES.forEach(t=>{
+    R((t.x-1)*TS,(t.y-1)*TS,(TABLE_LEN+2)*TS,3*TS,'#bcd5c4'); R((t.x-1)*TS+3,(t.y-1)*TS+3,(TABLE_LEN+2)*TS-6,3*TS-6,'#c9e0d0');
+  });
+  // 中央走道地毯
+  R(9*TS,2*TS,3*TS,(H-3)*TS,'#d8c3a0'); R(10*TS+8,2*TS,16,(H-3)*TS,'#c9a77c');
   // 牆與書櫃
   for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(solid[y][x]){
     if(y<=1||x===0||x===W-1) shelf(x,y);
     else { R(x*TS,y*TS,TS,TS,'#7a6a58'); R(x*TS,y*TS,TS,4,'#8e7e6a'); }
   }
   // 入口
-  R(10*TS,14*TS,TS,TS,'#a33'); R(10*TS+3,14*TS+3,TS-6,TS-6,'#c55');
-  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('入口',10*TS+16,14*TS+20);
+  R(10*TS,(H-1)*TS,TS,TS,'#a33'); R(10*TS+3,(H-1)*TS+3,TS-6,TS-6,'#c55');
+  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('入口',10*TS+16,(H-1)*TS+20);
   // 桌子
-  tables.forEach((t,ti)=>{
-    const x=t.x*TS,y=t.y*TS;
-    R(x,y+2,3*TS,TS,'#5a3a1f'); R(x+2,y+2,3*TS-4,TS-4,'#c28a52'); R(x+2,y+2,3*TS-4,5,'#d49c62');
-    R(x+10,y+9,12,10,'#e9e9ee'); R(x+11,y+10,10,7,'#5a6acf');                         // 筆電
-    R(x+TS+8,y+10,8,10,'#2e86c1'); R(x+TS+17,y+12,7,8,'#c0392b');                      // 書
-    R(x+2*TS+10,y+9,12,10,(ti%2)?'#e9e9ee':'#f7f0d0');
+  TABLES.forEach((t,ti)=>{
+    const x=t.x*TS,y=t.y*TS, L=TABLE_LEN*TS;
+    R(x,y+2,L,TS,'#5a3a1f'); R(x+2,y+2,L-4,TS-4,'#c28a52'); R(x+2,y+2,L-4,5,'#d49c62');
+    for(let i=0;i<TABLE_LEN;i++){ const ix=x+i*TS;
+      if((i+ti)%3===0){ R(ix+10,y+9,12,10,'#e9e9ee'); R(ix+11,y+10,10,7,'#5a6acf'); }         // 筆電
+      else if((i+ti)%3===1){ R(ix+8,y+10,8,10,'#2e86c1'); R(ix+17,y+12,7,8,'#c0392b'); }       // 書
+      else R(ix+10,y+9,12,10,'#f7f0d0');                                                      // 筆記本
+    }
+    ctx.fillStyle='#3d6b52'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center'; ctx.fillText(t.prefix,(t.x-1)*TS+16,t.y*TS+22);   // 排別
   });
   // 椅子、人
   const pOnSeat = curSeat();
