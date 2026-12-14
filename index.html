@@ -192,12 +192,13 @@ const esc = t => String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // ===== 資料存取：有填 API_URL 就連到 Google 試算表；沒填就存在這台電腦的瀏覽器 =====
 const USE_API = !!API_URL.trim();
 async function api(action, payload={}){
-  let j;
+  let r, j;
   try{
     // 用純文字送出（不觸發瀏覽器的預檢請求），Apps Script 才收得到
-    const r = await fetch(API_URL.trim(), {method:'POST', body:JSON.stringify({action,...payload})});
-    j = await r.json();
-  }catch(e){ throw new Error('連線失敗，請檢查網路後再試一次'); }
+    r = await fetch(API_URL.trim(), {method:'POST', body:JSON.stringify({action,...payload})});
+  }catch(e){ throw new Error('連線失敗：請檢查網路，或確認 API_URL 網址是否貼對、部署的「誰可以存取」是否選「所有人」'); }
+  try{ j = await r.json(); }
+  catch(e){ throw new Error('預約服務回傳的不是正確資料：請確認 Apps Script 部署的「誰可以存取」是「所有人」，而且已重新部署最新版本'); }
   if(!j.ok) throw new Error(j.error||'系統發生錯誤');
   return j;
 }
@@ -686,7 +687,8 @@ function setClosed(html){
   const days=openDays(), todayStr=iso(new Date());
   if(!days.length){
     const nxt=EXAM_PERIODS.filter(p=>p.to>=todayStr).sort((a,b)=>a.from.localeCompare(b.from))[0];
-    setClosed(`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${nxt?`下一次自習日：<b>${esc(nxt.name)}</b>（${esc(nxt.from)} ～ ${esc(nxt.to)}）。`:'尚未公布下一次段考自習日期。'}`);
+    const dbg = USE_API ? `<br><span class="stat">（系統讀到的設定：自習日 ${EXAM_PERIODS.length} 段、休館日 ${CLOSED_DATES.length} 天；${EXAM_PERIODS.length?'可能都已過去、落在週末，或已被休館日排除':'試算表的「自習日」分頁是空的，或日期格式不是 2027-01-11 這種寫法，或還沒執行 setup'}）</span>` : '';
+    setClosed(`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${dbg}${nxt?`下一次自習日：<b>${esc(nxt.name)}</b>（${esc(nxt.from)} ～ ${esc(nxt.to)}）。`:'尚未公布下一次段考自習日期。'}`);
     refresh(); return;
   }
   days.forEach(({d})=>$('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, iso(d))));
