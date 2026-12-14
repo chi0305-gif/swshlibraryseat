@@ -96,16 +96,28 @@ function readRows_(name, cols, fmts) {
   return sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues()
     .map(r => r.map((v, i) => txt_(v, fmts[i])));
 }
+function normDate_(v) {            // 接受 2027-01-11、2027/1/11、2027年1月11日 等寫法，統一成 2027-01-11
+  const t = String(v == null ? '' : v).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(t);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+}
 function periods_() {
   return readRows_(SHEET_PERIOD, 3, ['@', 'yyyy-MM-dd', 'yyyy-MM-dd'])
-    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r[1]) && /^\d{4}-\d{2}-\d{2}$/.test(r[2]))
-    .map(r => ({name: r[0] || (r[1] + ' ～ ' + r[2]), from: r[1], to: r[2]}));
+    .map(r => ({name: r[0], from: normDate_(r[1]), to: normDate_(r[2])}))
+    .filter(p => p.from && p.to)
+    .map(p => ({name: p.name || (p.from + ' ～ ' + p.to), from: p.from, to: p.to}));
 }
 function closed_() {
-  return readRows_(SHEET_CLOSED, 1, ['yyyy-MM-dd']).map(r => r[0]).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v));
+  return readRows_(SHEET_CLOSED, 1, ['yyyy-MM-dd']).map(r => normDate_(r[0])).filter(v => v);
 }
 function config_() {
-  return {ok: true, periods: periods_(), closed: closed_(), open: OPEN, close: CLOSE};
+  const res = {ok: true, periods: periods_(), closed: closed_(), open: OPEN, close: CLOSE};
+  if (!res.periods.length) {       // 讀不到自習日時，附上檢查資訊，方便找原因
+    const ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(SHEET_PERIOD);
+    res.debug = {file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()),
+                 periodRows: sh ? Math.max(0, sh.getLastRow() - 1) : -1};
+  }
+  return res;
 }
 function isOpenDate_(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;

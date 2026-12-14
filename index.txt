@@ -227,7 +227,7 @@ const store = {
     save(load().filter(b=>!(b.date===date&&b.start===start&&b.seat===seat&&mineOf(b))));
   },
 };
-let dayCache = [], dayTok = 0;
+let dayCache = [], dayTok = 0, cfgDebug = null;
 async function loadDay(){                    // 重新抓目前選的那一天的預約
   const date=$('date').value;
   if(!date){ dayCache=[]; refresh(); return; }
@@ -679,7 +679,7 @@ function setClosed(html){
 
   $('note').textContent='⏳ 載入中…'; $('sit').disabled=true;
   try{
-    const c=await store.config(); EXAM_PERIODS=c.periods; CLOSED_DATES=c.closed;
+    const c=await store.config(); EXAM_PERIODS=c.periods; CLOSED_DATES=c.closed; cfgDebug=c.debug||null;
   }catch(e){
     setClosed(`⚠️ 連不上預約系統：${esc(e.message)}　<button id="retry">重新載入</button>`);
     $('retry').onclick=()=>location.reload(); return;
@@ -687,7 +687,10 @@ function setClosed(html){
   const days=openDays(), todayStr=iso(new Date());
   if(!days.length){
     const nxt=EXAM_PERIODS.filter(p=>p.to>=todayStr).sort((a,b)=>a.from.localeCompare(b.from))[0];
-    const dbg = USE_API ? `<br><span class="stat">（系統讀到的設定：自習日 ${EXAM_PERIODS.length} 段、休館日 ${CLOSED_DATES.length} 天；${EXAM_PERIODS.length?'可能都已過去、落在週末，或已被休館日排除':'試算表的「自習日」分頁是空的，或日期格式不是 2027-01-11 這種寫法，或還沒執行 setup'}）</span>` : '';
+    const dd = cfgDebug ? `後端讀到的試算表：「${esc(cfgDebug.file)}」，分頁：${cfgDebug.tabs.map(esc).join('、')}；` +
+        (cfgDebug.periodRows<0 ? '找不到「自習日」分頁（請在 Apps Script 執行一次 setup）' :
+         cfgDebug.periodRows===0 ? '「自習日」分頁是空的' : `「自習日」分頁有 ${cfgDebug.periodRows} 列，但沒有一列的日期能被讀懂（日期請寫成 2027-01-11）`) : '';
+    const dbg = USE_API ? `<br><span class="stat">（自習日 ${EXAM_PERIODS.length} 段、休館日 ${CLOSED_DATES.length} 天${dd?'；'+dd:'；可能所有自習日都已過去或落在週末'}）</span>` : '';
     setClosed(`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${dbg}${nxt?`下一次自習日：<b>${esc(nxt.name)}</b>（${esc(nxt.from)} ～ ${esc(nxt.to)}）。`:'尚未公布下一次段考自習日期。'}`);
     refresh(); return;
   }
