@@ -121,7 +121,7 @@
 // ===== 設定（可自行修改） =====
 // ★ 預約資料要存到 Google 試算表：把 Apps Script「網頁應用程式」的網址貼在下面（做法見 apps-script/設定教學.md）。
 //   留空 = 單機測試模式（資料只存在這台電腦的瀏覽器，別人看不到）。
-const API_URL = 'https://script.google.com/macros/s/AKfycbwkBLHm0uU4oj8uZhJDalNzsgBbZH9WpuJL37wKhUuqebOsKqerkKUGLw_z4JEqD8Q5qQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyd5fXC26_dfDOmvpxwEPOiqKgBtCB9Sweb7ORLTKChkvNA45V64PbEHNfybppj7tTl/exec';
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 // ★ 圖書館只在「段考自習日」開放（平常不開放），而且只開放週一～週五。
 //   學生隨時都可以上來預約這些自習日的座位。請把下面改成學校實際的自習日期：
