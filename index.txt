@@ -108,7 +108,7 @@
     <input id="fname" placeholder="姓名" required>
     <label>預約日期 <select id="fdate"></select></label>
     <label>預約時間 <select id="fstart"></select> ～ <select id="fend"></select></label>
-    <div class="stat">只能預約 17:50–20:30（段考期間週一～週五）</div>
+    <div class="stat">只能預約 17:50–20:30</div>
     <div id="derr"></div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="ghost" id="dcancel">取消</button>
@@ -120,14 +120,14 @@
 <script>
 // ===== 設定（可自行修改） =====
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
-// ★ 只在「段考期間」開放（平常不開放），而且只開放週一～週五。請把下面改成學校實際的段考日期：
+// ★ 圖書館只在「段考自習日」開放（平常不開放），而且只開放週一～週五。
+//   學生隨時都可以上來預約這些自習日的座位。請把下面改成學校實際的自習日期：
 const EXAM_PERIODS = [
-  {name:'段考（1/11–1/14）', from:'2027-01-11', to:'2027-01-14'},    // 週一～週四
-  {name:'段考（1/18–1/19）', from:'2027-01-18', to:'2027-01-19'},    // 週一～週二
-  // 之後的段考照這個格式往下新增（日期格式 YYYY-MM-DD）
+  {name:'自習日 1/11–1/14', from:'2027-01-11', to:'2027-01-14'},    // 週一～週四
+  {name:'自習日 1/18–1/19', from:'2027-01-18', to:'2027-01-19'},    // 週一～週二
+  // 之後的段考自習日照這個格式往下新增（日期格式 YYYY-MM-DD）
 ];
-const CLOSED_DATES = [];         // 段考期間內臨時休館的日期，例如國定假日：['2026-12-25']
-const LOOKAHEAD_DAYS = 60;       // 往後最多查幾天內的開放日
+const CLOSED_DATES = [];         // 自習日期間內臨時休館的日期，例如國定假日：['2027-01-13']
 const KEY = 'swsh-library-bookings-v4';   // v4：班級＋學號＋姓名＋起訖時間（舊版測試資料仍保留在瀏覽器，不會被刪除）
 // 地圖：左牆＝窗戶、右牆＝書櫃、正前方（上方）＝窗戶，入口在下方；中間是走道
 // 左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
@@ -186,18 +186,18 @@ let who = null, booked = new Map(), pendingSeat = null, skyIdx = 0, closedNow = 
 const isMine = b => who && b.sid===who.sid && b.name===who.name;
 const view = () => ({date:$('date').value, start:$('tstart').value, end:$('tend').value});
 
-// 哪些日子可以預約：段考期間 ∩ 週一～週五 − 休館日
+// 哪些日子可以預約：自習日（段考期間）∩ 週一～週五 − 休館日；已過去的日子不列
 function openDays(){
-  const out=[], now=new Date(), t=new Date(now); t.setHours(0,0,0,0);
-  for(let i=0;i<LOOKAHEAD_DAYS;i++){
-    const d=new Date(t); d.setDate(t.getDate()+i);
-    const w=d.getDay(), v=iso(d);
-    if(w===0||w===6||CLOSED_DATES.includes(v)) continue;
-    if(i===0 && now.getHours()*60+now.getMinutes()>=toMin(CLOSE)) continue;     // 今天已過閉館時間
-    const p=EXAM_PERIODS.find(p=>v>=p.from&&v<=p.to);
-    if(p) out.push({d,p});
-  }
-  return out;
+  const out=[], now=new Date(), todayStr=iso(now), late=now.getHours()*60+now.getMinutes()>=toMin(CLOSE);
+  EXAM_PERIODS.forEach(p=>{
+    const [fy,fm,fd]=p.from.split('-').map(Number), [ty,tm,td]=p.to.split('-').map(Number);
+    for(let d=new Date(fy,fm-1,fd), end=new Date(ty,tm-1,td); d<=end; d.setDate(d.getDate()+1)){
+      const v=iso(d), w=d.getDay();
+      if(w===0||w===6||CLOSED_DATES.includes(v)||v<todayStr||(v===todayStr&&late)) continue;
+      out.push({d:new Date(d),p});
+    }
+  });
+  return out.sort((a,b)=>a.d-b.d);
 }
 function refresh(){
   const v=view(); skyIdx = toMin(v.start)<toMin('18:30') ? 0 : 1;
@@ -286,7 +286,7 @@ function fillSelects(){
   $('fdate').innerHTML = opts;
 }
 function trySit(){
-  if(closedNow){ say('目前不是段考期間，圖書館閱覽室暫不開放預約。',false); return; }
+  if(closedNow){ say('目前沒有可預約的自習日，圖書館閱覽室平常不開放。',false); return; }
   const s = curSeat();
   if(!s){ say('請先走到一張空椅子上。',false); return; }
   if(booked.has(s.id)){ say(`${s.id} 在這段時間已經有人預約了。`,false); return; }
@@ -606,12 +606,12 @@ addEventListener('storage',refresh);
   const todayStr=iso(new Date());
   if(days.length){
     const ds=days.map(({d})=>`${d.getMonth()+1}/${d.getDate()}`).join('、');
-    $('note').textContent=`📅 段考期間開放預約：${ds}，每天 ${OPEN}–${CLOSE}。地圖顯示的是你選的這段時間裡還有哪些空位。`;
+    $('note').textContent=`📅 圖書館自習日：${ds}（每天 ${OPEN}–${CLOSE}），現在就可以預約這幾天的座位。地圖顯示的是你選的這段時間裡還有哪些空位。`;
   } else {
     closedNow=true; $('date').add(new Option('目前不開放','')); $('date').disabled=true;
     ['tstart','tend'].forEach(id=>$(id).disabled=true); $('sit').disabled=true;
     const nxt=EXAM_PERIODS.filter(p=>p.to>=todayStr).sort((a,b)=>a.from.localeCompare(b.from))[0];
-    $('note').innerHTML=`🔒 目前不是段考期間，閱覽室暫不開放預約。${nxt?`下一次開放：<b>${nxt.name}</b>（${nxt.from} ～ ${nxt.to}，週一至週五）。`:'尚未公布下一次段考日期。'}`;
+    $('note').innerHTML=`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${nxt?`下一次自習日：<b>${nxt.name}</b>（${nxt.from} ～ ${nxt.to}）。`:'尚未公布下一次段考自習日期。'}`;
   }
   fillSelects();
   ['tstart','fstart'].forEach(id=>TIMES.slice(0,-1).forEach(t=>$(id).add(new Option(t,t))));   // 開始：17:50–20:20
