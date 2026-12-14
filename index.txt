@@ -122,7 +122,9 @@
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 // ★ 只在「段考期間」開放（平常不開放），而且只開放週一～週五。請把下面改成學校實際的段考日期：
 const EXAM_PERIODS = [
-  {name:'範例：第三次段考', from:'2026-12-16', to:'2026-12-18'},    // ← 範例日期，請自行修改／新增（格式 YYYY-MM-DD）
+  {name:'段考（1/11–1/14）', from:'2027-01-11', to:'2027-01-14'},    // 週一～週四
+  {name:'段考（1/18–1/19）', from:'2027-01-18', to:'2027-01-19'},    // 週一～週二
+  // 之後的段考照這個格式往下新增（日期格式 YYYY-MM-DD）
 ];
 const CLOSED_DATES = [];         // 段考期間內臨時休館的日期，例如國定假日：['2026-12-25']
 const LOOKAHEAD_DAYS = 60;       // 往後最多查幾天內的開放日
@@ -603,8 +605,8 @@ addEventListener('storage',refresh);
   days.forEach(({d})=>$('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, iso(d))));
   const todayStr=iso(new Date());
   if(days.length){
-    const ps=[...new Set(days.map(x=>x.p.name))];
-    $('note').textContent=`📅 開放預約：${ps.join('、')}期間的週一至週五，每天 ${OPEN}–${CLOSE}。地圖顯示的是你選的這段時間裡還有哪些空位。`;
+    const ds=days.map(({d})=>`${d.getMonth()+1}/${d.getDate()}`).join('、');
+    $('note').textContent=`📅 段考期間開放預約：${ds}，每天 ${OPEN}–${CLOSE}。地圖顯示的是你選的這段時間裡還有哪些空位。`;
   } else {
     closedNow=true; $('date').add(new Option('目前不開放','')); $('date').disabled=true;
     ['tstart','tend'].forEach(id=>$(id).disabled=true); $('sit').disabled=true;
