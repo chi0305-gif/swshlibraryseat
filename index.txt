@@ -5,43 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>像素圖書館座位預約</title>
 <style>
-  :root{--bg:#2b2a33;--card:#fff;--ink:#2b2b2b;--mute:#777;--accent:#2f6f4f}
+  :root{--ink:#4a3b3b;--mute:#8d7b7b;--accent:#4fb286;--pink:#ff8fb3;--line:#f3d9e1}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f1eee6;color:var(--ink)}
-  header{background:var(--accent);color:#fff;padding:12px 20px}
-  header h1{margin:0;font-size:19px}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:#fff3f6;color:var(--ink);
+    background-image:radial-gradient(#ffd9e5 1.5px,transparent 1.5px);background-size:22px 22px}
+  header{background:linear-gradient(90deg,#8fdcbc,#ffb3cb);color:#fff;padding:14px 20px;text-shadow:0 1px 2px #0002}
+  header h1{margin:0;font-size:20px;letter-spacing:1px}
+  header p{margin:2px 0 0;font-size:13px;opacity:.95}
   main{max-width:980px;margin:0 auto;padding:14px;display:grid;gap:14px}
-  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 1px 4px #0001}
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 3px 10px #e9a9bd33;border:2px solid var(--line)}
+  .card h2{margin:0 0 10px;font-size:17px}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   label{font-size:14px;color:var(--mute)}
-  select,input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #ccc}
-  button{cursor:pointer;background:var(--accent);color:#fff;border:none}
-  button.ghost{background:#eee;color:var(--ink)}
-  button.danger{background:#c0392b}
+  select,input,button{font:inherit;padding:8px 12px;border-radius:12px;border:2px solid #f0d5dd;background:#fff;color:var(--ink)}
+  button{cursor:pointer;background:var(--accent);color:#fff;border:none;font-weight:600;box-shadow:0 2px 0 #3b8f6b}
+  button:active{transform:translateY(1px);box-shadow:none}
+  button.ghost{background:#f3e7ea;color:var(--ink);box-shadow:0 2px 0 #dcc9ce}
+  button.danger{background:#ef7a85;box-shadow:0 2px 0 #c75863}
   .stat{font-size:14px;color:var(--mute)}
-  .legend{font-size:13px;margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+  #count{background:#e6f7ef;color:#2a7a55;padding:4px 12px;border-radius:999px;font-weight:700}
+  .legend{font-size:13px;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px}
   .legend span{display:inline-flex;align-items:center;gap:5px}
-  .legend i{width:14px;height:14px;display:inline-block;border:2px solid #0004;border-radius:3px}
-  #stage{position:relative;margin-top:10px;background:var(--bg);border-radius:10px;padding:6px}
-  canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;touch-action:none;cursor:pointer}
-  #tip{position:absolute;pointer-events:none;background:#000c;color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;display:none;white-space:nowrap;transform:translate(-50%,-130%)}
-  #hint{margin-top:8px;font-size:14px;min-height:22px}
-  .ctrl{display:flex;align-items:center;gap:18px;margin-top:8px;flex-wrap:wrap}
-  .dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:4px}
-  .dpad button{padding:0;font-size:18px;background:#4b4a58;touch-action:none;user-select:none}
+  .legend i{width:14px;height:14px;display:inline-block;border:2px solid #0003;border-radius:4px}
+  #stage{position:relative;margin-top:10px;background:linear-gradient(#ffe3ec,#ffd1e0);border-radius:20px;padding:10px;border:3px solid #fff;box-shadow:0 0 0 3px #ffc2d6,0 6px 14px #e08aa455}
+  canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:10px;touch-action:none;cursor:pointer;border:3px solid #a9774a}
+  #tip{position:absolute;pointer-events:none;background:#4a3b3bdd;color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;display:none;white-space:nowrap;transform:translate(-50%,-140%)}
+  #hint{margin-top:10px;font-size:14px;min-height:22px;background:#fff7e0;border-radius:12px;padding:8px 12px}
+  .ctrl{display:flex;align-items:center;gap:18px;margin-top:10px;flex-wrap:wrap}
+  .dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:5px}
+  .dpad button{padding:0;font-size:18px;background:#ff9ebb;box-shadow:0 3px 0 #e06a92;border-radius:14px;touch-action:none;user-select:none}
   .dpad .up{grid-column:2}.dpad .left{grid-row:2;grid-column:1}.dpad .down{grid-row:2;grid-column:2}.dpad .right{grid-row:2;grid-column:3}
-  #sit{padding:14px 26px;font-size:16px}
-  .msg{padding:8px 12px;border-radius:8px;font-size:14px;margin-top:8px}
+  #sit{padding:14px 26px;font-size:16px;border-radius:16px}
+  .msg{padding:8px 12px;border-radius:12px;font-size:14px;margin-top:10px}
   .msg.ok{background:#e1f5e8;color:#1c5a35}.msg.err{background:#fde4e1;color:#8a2a1f}
   table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
-  dialog{border:none;border-radius:12px;padding:20px;max-width:340px;width:92%}
-  dialog::backdrop{background:#0006}
+  th,td{padding:6px 8px;border-bottom:1px solid #f5e3e8;text-align:left}
+  dialog{border:3px solid #ffc2d6;border-radius:20px;padding:20px;max-width:340px;width:92%;color:var(--ink)}
+  dialog::backdrop{background:#4a3b3b66}
   dialog form{display:grid;gap:10px}
 </style>
 </head>
 <body>
-<header><h1>🏫 像素圖書館座位預約</h1></header>
+<header><h1>📚 像素圖書館 · 座位預約</h1><p>走到喜歡的椅子上坐下，就完成預約囉～</p></header>
 <main>
   <section class="card">
     <div class="row">
@@ -50,10 +55,10 @@
       <span class="stat" id="stat"></span>
     </div>
     <div class="legend">
-      <span><i style="background:#c8f0cf;border-color:#2e9e4f"></i>空椅子（可預約）</span>
-      <span><i style="background:#8a7bc8"></i>別人坐著</span>
-      <span><i style="background:#ffd54a;border-color:#b8860b"></i>我的座位</span>
-      <span>🧍 你是紅衣小人</span>
+      <span><i style="background:#c8f0cf;border-color:#2e9e4f"></i>空椅子（閃綠框）</span>
+      <span><i style="background:#9fb8f0"></i>別人坐著</span>
+      <span><i style="background:#ffd54a;border-color:#b8860b"></i>我的座位（♥）</span>
+      <span>🧍 你是戴紅帽的小人</span>
     </div>
     <div id="stage">
       <canvas id="cv" width="672" height="512"></canvas>
@@ -68,13 +73,13 @@
         <button class="right" data-d="right">▶</button>
       </div>
       <button id="sit">🪑 坐下預約</button>
-      <span class="stat">電腦：方向鍵／WASD 走路，空白鍵坐下。手機：用方向鈕，或直接點地圖上的位置自動走過去。</span>
+      <span class="stat">電腦：方向鍵／WASD 走路，空白鍵坐下。手機：用方向鈕，或直接點地圖上的位置，小人會自動走過去。</span>
     </div>
     <div id="msg"></div>
   </section>
 
   <section class="card">
-    <h2 style="margin:0 0 10px;font-size:17px">查詢 / 取消我的預約</h2>
+    <h2>🔎 查詢 / 取消我的預約</h2>
     <div class="row">
       <input id="qid" placeholder="輸入學號／座號">
       <button id="qbtn">查詢</button>
@@ -83,7 +88,7 @@
   </section>
 
   <section class="card">
-    <h2 style="margin:0 0 10px;font-size:17px">管理</h2>
+    <h2>🛠 管理</h2>
     <div class="row">
       <button class="ghost" id="csv">匯出全部預約 CSV</button>
       <button class="danger" id="purge">清除已過期預約</button>
@@ -109,8 +114,9 @@
 const SLOTS = ['早上 08:00–12:00','下午 13:00–17:00','晚上 18:00–21:00'];
 const DAYS_AHEAD = 7;            // 可預約未來幾天
 const MAX_PER_SLOT = 1;          // 同一人同一時段最多預約幾個座位
-const KEY = 'swsh-library-bookings-v2';   // v2：60 席新座位配置（舊版測試資料仍保留在瀏覽器，不會被刪除）
-// 中間是走道，左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
+const KEY = 'swsh-library-bookings-v2';   // v2：60 席配置（舊版測試資料仍保留在瀏覽器，不會被刪除）
+// 地圖：左牆＝窗戶、右牆＝書櫃、正前方（上方）＝窗戶，入口在下方；中間是走道
+// 左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
 // 座位編號：A01–A05 為桌子上側（由左到右），A06–A10 為下側（與 A01–A05 面對面）
 const TABLE_LEN = 5;
 const TABLES = [
@@ -118,14 +124,30 @@ const TABLES = [
   {x:13, y:4,  prefix:'D'}, {x:13, y:8,  prefix:'E'}, {x:13, y:12, prefix:'F'},   // 走道右側
 ];
 const SPAWN = {x:10, y:14};      // 進門出生點
+const THEMES = {                 // 每一排一個顏色
+  A:{rug:'#bfe8d3',rug2:'#d9f3e6',chair:'#6fcf9f',chairD:'#3fa97a'},
+  B:{rug:'#ffd0de',rug2:'#ffe6ee',chair:'#ff9fbd',chairD:'#e0698f'},
+  C:{rug:'#d9ccf5',rug2:'#ece5fb',chair:'#b39df0',chairD:'#8467d6'},
+  D:{rug:'#ffdcc0',rug2:'#ffefdf',chair:'#ffb27a',chairD:'#e58444'},
+  E:{rug:'#c4e3fa',rug2:'#e0f0fd',chair:'#79bcf2',chairD:'#4a95d2'},
+  F:{rug:'#fbefb0',rug2:'#fdf7d6',chair:'#f5d55c',chairD:'#d3ae2a'},
+};
+const SKY = [   // 窗外天色：早上／下午／晚上
+  {a:'#a6dcff',m:'#c4ebff',b:'#e3f6ff',sun:true},
+  {a:'#7ec8ff',m:'#a9dcff',b:'#d4f0ff',sun:true},
+  {a:'#2f3270',m:'#8f5f94',b:'#f0976f',night:true},
+];
 
-// ===== 地圖 =====
+// ===== 地圖資料 =====
 const TS = 32, W = 21, H = 16;
+const RIGHT_SHELF_X = 19;        // 右側書櫃從這一欄開始（19、20 兩欄）
+const PLANTS = [[1,2],[18,2],[1,14],[18,14]], CAT = [8,14];
 const solid = Array.from({length:H},()=>Array(W).fill(false));
 const seats = [], seatAtPos = new Map(), seatById = new Map();
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  if(y<=1 || x===0 || x===W-1 || (y===H-1 && x!==10)) solid[y][x]=true;   // 書櫃與牆
+  if(y<=1 || x===0 || x>=RIGHT_SHELF_X || (y===H-1 && x!==10)) solid[y][x]=true;   // 窗、牆、書櫃
 }
+PLANTS.forEach(([x,y])=>solid[y][x]=true); solid[CAT[1]][CAT[0]]=true;
 TABLES.forEach(t=>{
   for(let i=0;i<TABLE_LEN;i++) solid[t.y][t.x+i]=true;
   [[t.y-1,'down',0],[t.y+1,'up',TABLE_LEN]].forEach(([cy,face,off])=>{
@@ -143,12 +165,13 @@ const $ = id => document.getElementById(id);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const WD = '日一二三四五六';
 const mask = n => n.length<=1 ? n : n[0] + '○'.repeat(Math.max(1,n.length-2)) + (n.length>2?n[n.length-1]:'');
-let currentId = '', booked = new Map(), pendingSeat = null;
+let currentId = '', booked = new Map(), pendingSeat = null, slotIdx = 0;
 
 function refresh(){
-  const date=$('date').value, slot=+$('slot').value;
-  booked = new Map(load().filter(b=>b.date===date && b.slot===slot).map(b=>[b.seat,b]));
-  $('stat').textContent = `剩餘 ${seats.length-[...booked.keys()].filter(k=>seatById.has(k)).length} / ${seats.length} 個座位`;
+  const date=$('date').value; slotIdx=+$('slot').value;
+  booked = new Map(load().filter(b=>b.date===date && b.slot===slotIdx).map(b=>[b.seat,b]));
+  const left = seats.length-[...booked.keys()].filter(k=>seatById.has(k)).length;
+  $('stat').innerHTML = `<span id="count">剩餘 ${left} / ${seats.length} 個座位</span>`;
   updateHint();
 }
 const say = (t,ok=true)=>{ $('msg').innerHTML = t?`<div class="msg ${ok?'ok':'err'}">${t}</div>`:'' };
@@ -290,87 +313,199 @@ cv.addEventListener('mousemove',e=>{
   if(!s){ tip.style.display='none'; return; }
   const b=booked.get(s.id);
   tip.textContent = b ? `${s.id}｜${b.sid===currentId?'我':mask(b.name)}` : `${s.id}｜空位，點一下走過去`;
-  const r=cv.getBoundingClientRect(), st=$('stage').getBoundingClientRect();
+  const st=$('stage').getBoundingClientRect();
   tip.style.left = (e.clientX-st.left)+'px'; tip.style.top=(e.clientY-st.top)+'px'; tip.style.display='block';
 });
 cv.addEventListener('mouseleave',()=>tip.style.display='none');
 
 // ===== 繪圖 =====
-const R=(x,y,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),w,h); };
-const SKIN=['#f2c9a0','#e0ac80','#c68a5c','#f7d7b5'];
-const HAIR=['#2a1d14','#5a3a1f','#a0522d','#1c1c24','#d8b25a'];
-const SHIRT=['#5a8fd8','#8a7bc8','#e0833a','#4aa37a','#c25aa0','#6f7f8f','#d9b43a'];
+let g = ctx;   // 目前繪製的畫布（靜態背景會畫在離屏畫布）
+const R=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
+const TX=(t,x,y,font,color,align='center')=>{ g.font=font; g.fillStyle=color; g.textAlign=align; g.fillText(t,x,y); };
 const hash = s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return h; };
-function look(sid){ const h=hash(sid); return {skin:SKIN[h%4],hair:HAIR[(h>>3)%5],shirt:SHIRT[(h>>6)%7]}; }
-const ME = {skin:'#f2c9a0',hair:'#2a1d14',shirt:'#d83a3a'};
+const SKIN=['#ffd9b8','#f0bd92','#d79d6e','#ffe3c9'];
+const HAIR=['#3a2a22','#6b4426','#b5651d','#2a2a3a','#e2b94f','#d86a8b'];
+const SHIRT=['#6fa8f0','#9a8be0','#f29a4a','#5bbf8f','#e07ab8','#8da0b3','#f0c24a'];
+function look(sid){ const h=hash(sid); return {skin:SKIN[h%4],hair:HAIR[(h>>3)%6],shirt:SHIRT[(h>>6)%7],bow:(h>>9)%3===0}; }
+const ME = {skin:'#ffd9b8',hair:'#3a2a22',shirt:'#e5484d',hat:true};
 
+// 小人（Q 版：大頭、腮紅）
 function person(x,y,c,dir,sit){
-  ctx.fillStyle='#0003'; ctx.fillRect(x+8,y+25,16,4);
-  const by = sit?17:15, bh = sit?9:12;
-  R(x+9,y+by,14,bh,c.shirt);
-  R(x+7,y+by+1,3,bh-3,c.shirt); R(x+22,y+by+1,3,bh-3,c.shirt);     // 手
-  if(!sit){ R(x+10,y+27,5,3,'#3a3a4a'); R(x+17,y+27,5,3,'#3a3a4a'); }
-  R(x+10,y+4,12,11,c.skin);
-  if(dir==='up') R(x+10,y+3,12,11,c.hair); else R(x+10,y+3,12,4,c.hair);
-  if(dir==='down'){ R(x+13,y+9,2,3,'#222'); R(x+18,y+9,2,3,'#222'); }
-  if(dir==='left'){ R(x+11,y+9,2,3,'#222'); R(x+10,y+3,12,4,c.hair); R(x+19,y+4,3,8,c.hair); }
-  if(dir==='right'){ R(x+19,y+9,2,3,'#222'); R(x+10,y+3,12,4,c.hair); R(x+10,y+4,3,8,c.hair); }
+  R(x+7,y+26,18,4,'#0002');
+  const by = sit?19:18, bh = sit?7:9;
+  R(x+10,y+by,12,bh,c.shirt); R(x+8,y+by+1,3,bh-2,c.shirt); R(x+21,y+by+1,3,bh-2,c.shirt);
+  if(!sit){ R(x+11,y+27,4,3,'#4a4258'); R(x+17,y+27,4,3,'#4a4258'); }
+  R(x+9,y+4,14,14,c.skin); R(x+8,y+6,16,10,c.skin);                       // 頭
+  if(dir==='up'){ R(x+8,y+3,16,14,c.hair); R(x+9,y+2,14,2,c.hair); }
+  else { R(x+9,y+3,14,2,c.hair); R(x+8,y+4,16,5,c.hair); R(x+8,y+9,3,5,c.hair); R(x+21,y+9,3,5,c.hair); }
+  if(dir==='down'){
+    R(x+12,y+11,2,3,'#2b2330'); R(x+19,y+11,2,3,'#2b2330'); R(x+12,y+11,1,1,'#fff'); R(x+19,y+11,1,1,'#fff');
+    R(x+10,y+14,3,2,'#ff9fb0'); R(x+20,y+14,3,2,'#ff9fb0');
+  }
+  if(dir==='left'){ R(x+11,y+11,2,3,'#2b2330'); R(x+10,y+14,3,2,'#ff9fb0'); R(x+19,y+9,3,6,c.hair); }
+  if(dir==='right'){ R(x+19,y+11,2,3,'#2b2330'); R(x+19,y+14,3,2,'#ff9fb0'); R(x+10,y+9,3,6,c.hair); }
+  if(c.bow && dir!=='up'){ R(x+18,y+2,6,4,'#ff7fa8'); R(x+20,y+3,2,2,'#ffd1e0'); }
+  if(c.hat){ R(x+7,y+3,18,5,'#e5484d'); R(x+9,y+1,14,4,'#e5484d'); R(x+9,y+2,14,1,'#ff8a8e');
+    if(dir==='down') R(x+7,y+7,18,2,'#b8282d'); }
 }
-function chair(x,y,face,state,t){
-  R(x+6,y+6,20,20,'#9a6a3a'); R(x+7,y+7,18,18,'#b98550');
-  if(face==='down') R(x+6,y+3,20,5,'#6e4624'); else R(x+6,y+24,20,5,'#6e4624');
+function chair(x,y,face,th){
+  R(x+6,y+9,20,18,th.chairD); R(x+7,y+8,18,18,th.chair); R(x+9,y+11,14,3,'#ffffff55');
+  if(face==='down'){ R(x+6,y+3,20,7,th.chairD); R(x+8,y+4,16,3,th.chair); }
+  else { R(x+6,y+23,20,7,th.chairD); R(x+8,y+25,16,3,th.chair); }
 }
-function drawBook(x,y,i){ const cs=['#c0392b','#2e86c1','#27ae60','#f1c40f','#8e44ad','#e67e22','#16a085']; return cs[(x*7+y*3+i)%cs.length]; }
+function plant(x,y){
+  R(x+8,y+27,16,3,'#0002');
+  R(x+10,y+19,12,10,'#d98a5b'); R(x+9,y+18,14,3,'#e9a073');
+  R(x+7,y+7,6,13,'#3fa862'); R(x+13,y+2,6,18,'#58c27a'); R(x+19,y+8,6,12,'#3fa862'); R(x+11,y+6,3,6,'#7fd99a');
+}
+function cat(x,y,t){
+  R(x+4,y+27,24,3,'#0002');
+  R(x+4,y+16,22,11,'#f4a259'); R(x+6,y+14,18,3,'#f4a259');
+  R(x+11,y+16,2,6,'#d9822b'); R(x+17,y+16,2,6,'#d9822b');
+  R(x+5,y+10,13,11,'#f4a259'); R(x+5,y+7,4,5,'#f4a259'); R(x+14,y+7,4,5,'#f4a259'); R(x+6,y+8,2,3,'#ffb4c4'); R(x+15,y+8,2,3,'#ffb4c4');
+  R(x+8,y+14,3,1,'#5a3a1f'); R(x+13,y+14,3,1,'#5a3a1f'); R(x+11,y+16,2,2,'#ff8a9a'); R(x+7,y+16,2,2,'#ffb4c4'); R(x+15,y+16,2,2,'#ffb4c4');
+  const sw=Math.round(Math.sin(t/400)*2);
+  R(x+25,y+20+sw,5,3,'#f4a259'); R(x+28,y+15+sw,3,7,'#f4a259');
+  TX('z',x+23,y+9-Math.round(Math.abs(Math.sin(t/700))*4),'bold 11px sans-serif','#7a7ab8');
+}
+
+// 窗戶玻璃（依時段改變天色）
+function glass(gx,gy,gw,gh,sk,seed){
+  R(gx,gy,gw,gh*0.5,sk.a); R(gx,gy+gh*0.5,gw,gh*0.3,sk.m); R(gx,gy+gh*0.8,gw,gh*0.2,sk.b);
+  if(sk.night){
+    if(seed%2===0){ R(gx+gw-14,gy+4,9,9,'#fff6c8'); R(gx+gw-11,gy+3,8,8,sk.a); }
+    for(let i=0;i<4;i++) R(gx+3+((seed*7+i*13)%Math.max(6,gw-6)),gy+3+((seed*5+i*9)%Math.max(6,gh-16)),2,2,'#fff');
+  } else {
+    if(sk.sun && seed%2===0){ R(gx+gw-16,gy+5,9,9,'#ffe27a'); R(gx+gw-18,gy+7,13,5,'#ffe27a'); R(gx+gw-14,gy+3,5,13,'#ffe27a'); }
+    const cx=gx+3+(seed*11)%Math.max(4,gw-20), cy=gy+gh-14-(seed*3)%5;
+    R(cx,cy+4,16,5,'#fff'); R(cx+3,cy,9,6,'#fff');
+  }
+}
+function windowTop(x0,idx,sk){
+  const gx=x0*TS+5, gy=7, gw=3*TS-10, gh=40;
+  R(gx-3,gy-3,gw+6,gh+6,'#fffaf0'); glass(gx,gy,gw,gh,sk,idx);
+  R(gx+gw/3-1,gy,3,gh,'#fffaf0'); R(gx+2*gw/3-1,gy,3,gh,'#fffaf0'); R(gx,gy+gh/2-1,gw,3,'#fffaf0');
+  R(gx-3,gy-3,9,gh+6,'#ffc2d4'); R(gx-3,gy-3,3,gh+6,'#ffadc6'); R(gx+gw-6,gy-3,9,gh+6,'#ffc2d4'); R(gx+gw,gy-3,3,gh+6,'#ffadc6');
+  R(gx-3,gy+gh/2+6,9,3,'#ff8fb3'); R(gx+gw-6,gy+gh/2+6,9,3,'#ff8fb3');
+  R(x0*TS+1,gy+gh+5,3*TS-2,5,'#d9b88a'); R(x0*TS+1,gy+gh+5,3*TS-2,2,'#ecd0a6');
+  if(idx%2===1){ const sx=x0*TS+TS+14, sy=gy+gh-12;
+    R(sx,sy+8,10,7,'#d98a5b'); R(sx+1,sy,3,9,'#3fa862'); R(sx+4,sy+2,3,8,'#58c27a'); R(sx+7,sy+4,3,6,'#3fa862'); }
+}
+function windowLeft(y0,idx,sk){
+  const gx=6, gy=y0*TS+6, gw=14, gh=3*TS-12;
+  R(gx-3,gy-3,gw+6,gh+6,'#fffaf0'); glass(gx,gy,gw,gh,sk,idx+3);
+  R(gx,gy+gh/3-1,gw,3,'#fffaf0'); R(gx,gy+2*gh/3-1,gw,3,'#fffaf0');
+  R(gx+gw+3,gy-3,4,gh+6,'#d9b88a'); R(gx+gw+3,gy-3,2,gh+6,'#ecd0a6');
+}
+// 書櫃（粉彩書本）
+const BK=['#ff8fab','#ffc971','#8fd3b6','#8ec5ff','#c3a6ff','#ffb199','#a5e08a'];
 function shelf(x,y){
   const px=x*TS, py=y*TS;
-  R(px,py,TS,TS,'#5a3a22');
+  R(px,py,TS,TS,'#a9774a'); R(px+2,py+2,TS-4,TS-3,'#6b4528');
   for(let r=0;r<3;r++){
-    R(px+2,py+3+r*10,TS-4,8,'#3a2412');
-    for(let i=0;i<7;i++){ const h=5+((x+i+r*3+y)%3); R(px+3+i*4,py+3+r*10+(8-h),3,h,drawBook(x,y,i+r*2)); }
+    const by=py+10+r*9;
+    for(let i=0;i<7;i++){
+      const k=(x*3+y*5+i+r*2);
+      if((k%11)===0){ continue; }
+      const h=5+(k%4), top=by-h;
+      R(px+3+i*4,top,3,h,BK[k%BK.length]);
+      if(k%5===0) R(px+3+i*4,top,3,1,'#fff8');
+    }
+    if(((x+y*2+r)%9)===0){ R(px+21,by-5,5,5,'#d98a5b'); R(px+22,by-9,3,5,'#58c27a'); }
+    R(px+2,by,TS-4,2,'#a9774a');
   }
+  R(px,py,2,TS,'#c08c5a');
 }
-function render(time){
-  // 地板
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++) R(x*TS,y*TS,TS,TS,(x+y)%2?'#e8d9b8':'#e1d0aa');
-  // 地毯
-  TABLES.forEach(t=>{
-    R((t.x-1)*TS,(t.y-1)*TS,(TABLE_LEN+2)*TS,3*TS,'#bcd5c4'); R((t.x-1)*TS+3,(t.y-1)*TS+3,(TABLE_LEN+2)*TS-6,3*TS-6,'#c9e0d0');
-  });
-  // 中央走道地毯
-  R(9*TS,2*TS,3*TS,(H-3)*TS,'#d8c3a0'); R(10*TS+8,2*TS,16,(H-3)*TS,'#c9a77c');
-  // 牆與書櫃
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(solid[y][x]){
-    if(y<=1||x===0||x===W-1) shelf(x,y);
-    else { R(x*TS,y*TS,TS,TS,'#7a6a58'); R(x*TS,y*TS,TS,4,'#8e7e6a'); }
+
+function drawStatic(slot){
+  const sk = SKY[slot];
+  // 地板（木地板）
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    R(x*TS,y*TS,TS,TS,(x+y)%2?'#f8e8cc':'#f3e0c0');
+    R(x*TS,y*TS+15,TS,1,'#e9d3ad'); R(x*TS+((x+y)%2?10:22),y*TS,1,15,'#e9d3ad66'); R(x*TS+((x+y)%2?22:10),y*TS+16,1,16,'#e9d3ad66');
   }
-  // 入口
-  R(10*TS,(H-1)*TS,TS,TS,'#a33'); R(10*TS+3,(H-1)*TS+3,TS-6,TS-6,'#c55');
-  ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('入口',10*TS+16,(H-1)*TS+20);
+  // 中央走道地毯
+  R(8*TS+6,2*TS,5*TS-12,(H-3)*TS,'#ffd9a8'); R(8*TS+10,2*TS,5*TS-20,(H-3)*TS,'#ffe7c4');
+  R(8*TS+6,2*TS,3,(H-3)*TS,'#f4b87a'); R(13*TS-9,2*TS,3,(H-3)*TS,'#f4b87a');
+  for(let y=2*TS+8;y<(H-1)*TS;y+=16){ R(10*TS+14,y,4,4,'#f4b87a'); }
+  // 各排小地毯
+  TABLES.forEach(t=>{
+    const th=THEMES[t.prefix], x0=(t.x-1)*TS, y0=(t.y-1)*TS, w=(TABLE_LEN+2)*TS, h=3*TS;
+    R(x0,y0,w,h,th.rug); R(x0+4,y0+4,w-8,h-8,th.rug2);
+    for(let i=x0+6;i<x0+w-6;i+=8){ R(i,y0+1,2,2,'#fff'); R(i,y0+h-3,2,2,'#fff'); }
+    for(let j=y0+6;j<y0+h-6;j+=8){ R(x0+1,j,2,2,'#fff'); R(x0+w-3,j,2,2,'#fff'); }
+    g.beginPath(); g.fillStyle='#fff'; g.arc(x0+16,t.y*TS+17,11,0,Math.PI*2); g.fill();
+    g.lineWidth=2; g.strokeStyle=th.chairD; g.stroke();
+    TX(t.prefix,x0+16,t.y*TS+23,'bold 16px sans-serif',th.chairD);
+  });
+  // 陽光／月光
+  g.fillStyle = sk.night ? 'rgba(160,185,255,0.12)' : 'rgba(255,240,170,0.22)';
+  for(let i=0;i<5;i++){ const x0=(1+i*4)*TS+4;
+    g.beginPath(); g.moveTo(x0,2*TS); g.lineTo(x0+3*TS-8,2*TS); g.lineTo(x0+3*TS+20,2*TS+96); g.lineTo(x0+28,2*TS+96); g.fill(); }
+  [3,7,11].forEach(y0=>{ g.beginPath(); g.moveTo(TS,y0*TS+4); g.lineTo(TS,(y0+3)*TS-4); g.lineTo(TS+84,(y0+3)*TS+22); g.lineTo(TS+84,y0*TS+30); g.fill(); });
+  // 牆
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(y<=1) R(x*TS,y*TS,TS,TS,'#fdf3e1');
+    else if(x===0) R(x*TS,y*TS,TS,TS,'#fdf3e1');
+    else if(x>=RIGHT_SHELF_X && y<H-1) shelf(x,y);
+    else if(y===H-1) { R(x*TS,y*TS,TS,TS,'#ecd5b3'); R(x*TS,y*TS,TS,3,'#fff6'); R(x*TS,y*TS+TS-4,TS,4,'#c9a77c'); }
+  }
+  R(0,2*TS-4,W*TS,4,'#e5cda3'); R(0,0,W*TS,3,'#f3dfba');                 // 踢腳線／天花線
+  for(let y=2;y<H-1;y++){ R(TS-3,y*TS,3,TS,'#00000010'); }
+  // 窗戶
+  [1,5,9,13,17].forEach((x0,i)=>windowTop(x0,i,sk));
+  [3,7,11].forEach((y0,i)=>windowLeft(y0,i,sk));
+  // 下牆：標語與入口
+  R(3*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(3*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');
+  TX('🤫 請保持安靜',3*TS+5*TS/2,(H-1)*TS+21,'bold 12px sans-serif','#fff');
+  const dx=10*TS, dy=(H-1)*TS;
+  R(dx,dy,TS,TS,'#7a4a28'); R(dx+3,dy,TS-6,TS,'#c58a4f'); R(dx+5,dy+2,TS-10,TS-2,'#d79d62');
+  R(dx+16,dy+2,1,TS-2,'#b8793f'); R(dx+21,dy+14,3,3,'#ffe27a');
+  TX('入口',dx+13,dy+16,'bold 9px sans-serif','#fff');
+  R(dx+2,dy-28,TS-4,24,'#e58a8a'); R(dx+5,dy-25,TS-10,18,'#f4b0b0'); R(dx+3,dy-28,TS-6,2,'#fff8');   // 迎賓地墊
   // 桌子
   TABLES.forEach((t,ti)=>{
     const x=t.x*TS,y=t.y*TS, L=TABLE_LEN*TS;
-    R(x,y+2,L,TS,'#5a3a1f'); R(x+2,y+2,L-4,TS-4,'#c28a52'); R(x+2,y+2,L-4,5,'#d49c62');
-    for(let i=0;i<TABLE_LEN;i++){ const ix=x+i*TS;
-      if((i+ti)%3===0){ R(ix+10,y+9,12,10,'#e9e9ee'); R(ix+11,y+10,10,7,'#5a6acf'); }         // 筆電
-      else if((i+ti)%3===1){ R(ix+8,y+10,8,10,'#2e86c1'); R(ix+17,y+12,7,8,'#c0392b'); }       // 書
-      else R(ix+10,y+9,12,10,'#f7f0d0');                                                      // 筆記本
+    R(x+2,y+TS-2,L-4,5,'#0002');
+    R(x,y+2,L,TS-2,'#a86f3c'); R(x+2,y+2,L-4,TS-6,'#e7b87e'); R(x+2,y+2,L-4,5,'#f2cb98');
+    for(let i=0;i<TABLE_LEN;i++){ const ix=x+i*TS, k=(i+ti)%4;
+      if(k===0){ R(ix+9,y+9,13,10,'#f1f1f6'); R(ix+10,y+10,11,7,'#7a8ae0'); R(ix+13,y+19,7,2,'#c9c9d6'); }       // 筆電
+      else if(k===1){ R(ix+7,y+10,9,10,'#6bb6ee'); R(ix+17,y+12,8,8,'#ff8a8a'); R(ix+8,y+11,7,1,'#fff8'); }        // 書
+      else if(k===2){ R(ix+9,y+9,13,11,'#fffbe8'); R(ix+11,y+12,9,1,'#d9c9a0'); R(ix+11,y+15,7,1,'#d9c9a0'); }     // 筆記本
+      else { R(ix+11,y+11,8,8,'#fff'); R(ix+19,y+13,3,4,'#fff'); R(ix+12,y+12,6,2,'#8a5a3a'); }                    // 馬克杯
     }
-    ctx.fillStyle='#3d6b52'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center'; ctx.fillText(t.prefix,(t.x-1)*TS+16,t.y*TS+22);   // 排別
   });
-  // 椅子、人
+  // 椅子
+  seats.forEach(s=>chair(s.x*TS,s.y*TS,s.face,THEMES[s.id[0]]));
+  // 盆栽
+  PLANTS.forEach(([x,y])=>plant(x*TS,y*TS));
+}
+const staticCache=[];
+function getStatic(slot){
+  if(staticCache[slot]) return staticCache[slot];
+  const c=document.createElement('canvas'); c.width=W*TS; c.height=H*TS;
+  g=c.getContext('2d'); drawStatic(slot); g=ctx;
+  return staticCache[slot]=c;
+}
+
+function render(time){
+  g=ctx; ctx.drawImage(getStatic(slotIdx),0,0);
   const pOnSeat = curSeat();
+  cat(CAT[0]*TS,CAT[1]*TS,time);
   seats.forEach(s=>{
     const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&b.sid===currentId;
-    chair(x,y,s.face);
     if(!b){
       const a=0.5+0.5*Math.sin(time/300+s.x);
-      ctx.strokeStyle=`rgba(46,158,79,${0.5+0.5*a})`; ctx.lineWidth=2; ctx.strokeRect(x+4,y+4,TS-8,TS-8);
-      ctx.fillStyle='#5a3a1a'; ctx.font='bold 9px monospace'; ctx.textAlign='center'; ctx.fillText(s.id,x+16,y+19);
+      g.strokeStyle=`rgba(46,158,79,${0.45+0.55*a})`; g.lineWidth=2; g.strokeRect(x+4,y+6,TS-8,TS-12);
+      TX(s.id,x+16,y+21,'bold 9px monospace','#fff');
+      TX(s.id,x+16,y+20,'bold 9px monospace','#5a3a2a');
     } else {
-      if(mine){ R(x+2,y+2,TS-4,TS-4,'#ffd54a66'); }
+      if(mine) R(x+2,y+2,TS-4,TS-4,'#ffd54a77');
       person(x,y,mine?ME:look(b.sid),s.face,true);
-      if(mine){ ctx.strokeStyle='#d4a017'; ctx.lineWidth=2; ctx.strokeRect(x+3,y+3,TS-6,TS-6);
-        ctx.fillStyle='#8a5a00'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('我',x+16,y+(s.face==='down'?-0:TS+10)); }
+      if(mine){
+        g.strokeStyle='#d4a017'; g.lineWidth=2; g.strokeRect(x+3,y+3,TS-6,TS-6);
+        TX('♥',x+27,y+10-Math.round(Math.abs(Math.sin(time/300))*3),'bold 13px sans-serif','#ff5a8a');
+      }
     }
   });
   // 玩家（坐在自己預約的椅子上時，已由上方的坐姿小人取代）
@@ -380,9 +515,10 @@ function render(time){
     const px=(player.fx+(player.tx-player.fx)*e)*TS, py=(player.fy+(player.ty-player.fy)*e)*TS;
     const bob = player.moving ? Math.abs(Math.sin(t*Math.PI*2))*2 : 0;
     person(px,py-bob,ME,player.dir,false);
+    const ab=Math.round(Math.sin(time/250)*2);                                  // 頭上小箭頭
+    R(px+13,py-7+ab-bob,6,2,'#ff5a7a'); R(px+14,py-5+ab-bob,4,2,'#ff5a7a'); R(px+15,py-3+ab-bob,2,2,'#ff5a7a');
   }
-  // 自動行走目標
-  if(path.length){ const g=path[path.length-1]; ctx.strokeStyle='#fff'; ctx.setLineDash([4,3]); ctx.lineWidth=2; ctx.strokeRect(g[0]*TS+3,g[1]*TS+3,TS-6,TS-6); ctx.setLineDash([]); }
+  if(path.length){ const gl=path[path.length-1]; g.strokeStyle='#fff'; g.setLineDash([4,3]); g.lineWidth=2; g.strokeRect(gl[0]*TS+3,gl[1]*TS+3,TS-6,TS-6); g.setLineDash([]); }
 }
 let last=performance.now();
 function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; update(dt); render(now); requestAnimationFrame(loop); }
