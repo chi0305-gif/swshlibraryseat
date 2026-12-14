@@ -43,6 +43,8 @@
   dialog{border:3px solid #ffc2d6;border-radius:20px;padding:20px;max-width:340px;width:92%;color:var(--ink)}
   dialog::backdrop{background:#4a3b3b66}
   dialog form{display:grid;gap:10px}
+  dialog label{display:block}
+  #derr .msg{margin-top:0}
 </style>
 </head>
 <body>
@@ -51,9 +53,10 @@
   <section class="card">
     <div class="row">
       <label>日期 <select id="date"></select></label>
-      <label>時段 <select id="slot"></select></label>
+      <label>時間 <select id="tstart"></select> ～ <select id="tend"></select></label>
       <span class="stat" id="stat"></span>
     </div>
+    <p class="stat" style="margin:8px 0 0">開放預約時間：每天 17:50–20:30。地圖顯示的是你選的這段時間裡還有哪些空位。</p>
     <div class="legend">
       <span><i style="background:#c8f0cf;border-color:#2e9e4f"></i>空椅子（閃綠框）</span>
       <span><i style="background:#9fb8f0"></i>別人坐著</span>
@@ -81,7 +84,7 @@
   <section class="card">
     <h2>🔎 查詢 / 取消我的預約</h2>
     <div class="row">
-      <input id="qid" placeholder="輸入學號／座號">
+      <input id="qcls" placeholder="班級" size="8"><input id="qname" placeholder="姓名" size="8">
       <button id="qbtn">查詢</button>
     </div>
     <div id="mine" style="margin-top:10px"></div>
@@ -100,8 +103,12 @@
 <dialog id="dlg">
   <form method="dialog" id="form">
     <h3 style="margin:0" id="dtitle"></h3>
-    <input id="fid" placeholder="學號／座號" required>
+    <input id="fcls" placeholder="班級（例：高一忠）" required>
     <input id="fname" placeholder="姓名" required>
+    <label>預約日期 <select id="fdate"></select></label>
+    <label>預約時間 <select id="fstart"></select> ～ <select id="fend"></select></label>
+    <div class="stat">只能預約 17:50–20:30</div>
+    <div id="derr"></div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="ghost" id="dcancel">取消</button>
       <button type="submit">確認預約</button>
@@ -111,10 +118,9 @@
 
 <script>
 // ===== 設定（可自行修改） =====
-const SLOTS = ['早上 08:00–12:00','下午 13:00–17:00','晚上 18:00–21:00'];
+const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 const DAYS_AHEAD = 7;            // 可預約未來幾天
-const MAX_PER_SLOT = 1;          // 同一人同一時段最多預約幾個座位
-const KEY = 'swsh-library-bookings-v2';   // v2：60 席配置（舊版測試資料仍保留在瀏覽器，不會被刪除）
+const KEY = 'swsh-library-bookings-v3';   // v3：班級＋姓名＋起訖時間（舊版測試資料仍保留在瀏覽器，不會被刪除）
 // 地圖：左牆＝窗戶、右牆＝書櫃、正前方（上方）＝窗戶，入口在下方；中間是走道
 // 左右各 3 張長桌；每桌上下各 5 張椅子（5 對 5 對坐）＝ 10 席，共 6 桌 60 席
 // 座位編號：A01–A05 為桌子上側（由左到右），A06–A10 為下側（與 A01–A05 面對面）
@@ -132,10 +138,9 @@ const THEMES = {                 // 每一排一個顏色
   E:{rug:'#c4e3fa',rug2:'#e0f0fd',chair:'#79bcf2',chairD:'#4a95d2'},
   F:{rug:'#fbefb0',rug2:'#fdf7d6',chair:'#f5d55c',chairD:'#d3ae2a'},
 };
-const SKY = [   // 窗外天色：早上／下午／晚上
-  {a:'#a6dcff',m:'#c4ebff',b:'#e3f6ff',sun:true},
-  {a:'#7ec8ff',m:'#a9dcff',b:'#d4f0ff',sun:true},
-  {a:'#2f3270',m:'#8f5f94',b:'#f0976f',night:true},
+const SKY = [   // 窗外天色：17:50–18:30 黃昏，之後夜晚
+  {a:'#5b4fa8',m:'#d8789c',b:'#ffb37a',night:true},
+  {a:'#2f3270',m:'#6d5190',b:'#d9866f',night:true},
 ];
 
 // ===== 地圖資料 =====
@@ -165,11 +170,18 @@ const $ = id => document.getElementById(id);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const WD = '日一二三四五六';
 const mask = n => n.length<=1 ? n : n[0] + '○'.repeat(Math.max(1,n.length-2)) + (n.length>2?n[n.length-1]:'');
-let currentId = '', booked = new Map(), pendingSeat = null, slotIdx = 0;
+const toMin = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
+const fmtDate = v => { const [y,m,d]=v.split('-').map(Number); return `${m}月${d}日`; };
+const overlap = (a,b) => toMin(a.start)<toMin(b.end) && toMin(b.start)<toMin(a.end);
+const TIMES = []; for(let m=toMin(OPEN); m<=toMin(CLOSE); m+= (m===toMin(OPEN)?STEP+0:STEP)){ TIMES.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')); }
+let who = null, booked = new Map(), pendingSeat = null, skyIdx = 0;   // who = {cls,name}：目前使用者
+const isMine = b => who && b.cls===who.cls && b.name===who.name;
+const view = () => ({date:$('date').value, start:$('tstart').value, end:$('tend').value});
 
 function refresh(){
-  const date=$('date').value; slotIdx=+$('slot').value;
-  booked = new Map(load().filter(b=>b.date===date && b.slot===slotIdx).map(b=>[b.seat,b]));
+  const v=view(); skyIdx = toMin(v.start)<toMin('18:30') ? 0 : 1;
+  booked = new Map();
+  load().filter(b=>b.date===v.date && overlap(b,v)).forEach(b=>{ if(!booked.has(b.seat) || isMine(b)) booked.set(b.seat,b); });
   const left = seats.length-[...booked.keys()].filter(k=>seatById.has(k)).length;
   $('stat').innerHTML = `<span id="count">剩餘 ${left} / ${seats.length} 個座位</span>`;
   updateHint();
@@ -245,33 +257,44 @@ function curSeat(){ return player.moving ? null : seatAtPos.get(player.ty*W+play
 function updateHint(){
   const s = curSeat(), el=$('hint');
   if(!s) el.textContent='👣 走到空椅子上，按「空白鍵」或點「坐下預約」。';
-  else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，這個位子已預約（${booked.get(s.id).name}）。`;
+  else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，已預約（${booked.get(s.id).cls} ${booked.get(s.id).name}）。`;
   else el.textContent = `🪑 你站在空椅子 ${s.id} 上，按「空白鍵」或點「坐下預約」就能登記。`;
+}
+function fillSelects(){
+  const opts = $('date').innerHTML;
+  $('fdate').innerHTML = opts;
 }
 function trySit(){
   const s = curSeat();
   if(!s){ say('請先走到一張空椅子上。',false); return; }
-  if(booked.has(s.id)){ say(`${s.id} 已經有人預約了。`,false); return; }
+  if(booked.has(s.id)){ say(`${s.id} 在這段時間已經有人預約了。`,false); return; }
   pendingSeat = s.id;
+  const v=view();
   $('dtitle').textContent = `預約座位 ${s.id}`;
-  $('fid').value = currentId || ''; $('fname').value = '';
-  held.length=0; path=[]; say('');
+  $('fcls').value = who ? who.cls : ''; $('fname').value = who ? who.name : '';
+  $('fdate').value = v.date; $('fstart').value = v.start; $('fend').value = v.end;
+  $('derr').innerHTML=''; held.length=0; path=[]; say('');
   $('dlg').showModal();
 }
 $('sit').onclick = trySit;
 $('dcancel').onclick = ()=>$('dlg').close();
+const derr = t => { $('derr').innerHTML = `<div class="msg err">${t}</div>`; };
 $('form').onsubmit = e=>{
   e.preventDefault();
-  const sid=$('fid').value.trim(), name=$('fname').value.trim();
-  if(!sid||!name||!pendingSeat) return;
-  const date=$('date').value, slot=+$('slot').value, all=load();
-  if(all.some(b=>b.date===date&&b.slot===slot&&b.seat===pendingSeat)){ say('這個座位剛被預約了，請換一張。',false); $('dlg').close(); refresh(); return; }
-  if(all.filter(b=>b.date===date&&b.slot===slot&&b.sid===sid).length>=MAX_PER_SLOT){
-    say(`同一時段最多只能預約 ${MAX_PER_SLOT} 個座位，請先取消原有預約。`,false); $('dlg').close(); return; }
-  all.push({date,slot,seat:pendingSeat,sid,name,at:new Date().toISOString()});
-  save(all); currentId=sid; $('qid').value=sid;
-  say(`✅ 預約成功：${date} ${SLOTS[slot]} 座位 ${pendingSeat}（${name}）`);
-  $('dlg').close(); refresh(); showMine(sid);
+  const cls=$('fcls').value.trim(), name=$('fname').value.trim();
+  const nb={date:$('fdate').value, start:$('fstart').value, end:$('fend').value};
+  if(!cls||!name||!pendingSeat) return;
+  if(toMin(nb.start)<toMin(OPEN) || toMin(nb.end)>toMin(CLOSE)){ derr(`預約時間只能在 ${OPEN}–${CLOSE} 之間。`); return; }
+  if(toMin(nb.end)<=toMin(nb.start)){ derr('結束時間要晚於開始時間。'); return; }
+  const all=load();
+  if(all.some(b=>b.seat===pendingSeat && b.date===nb.date && overlap(b,nb))){ derr(`${pendingSeat} 在這段時間已被預約，請換一個時間或座位。`); return; }
+  const dup = all.find(b=>b.cls===cls && b.name===name && b.date===nb.date && overlap(b,nb));
+  if(dup){ derr(`你在這段時間已預約了 ${dup.seat}（${dup.start}–${dup.end}），請先取消再預約。`); return; }
+  all.push({...nb, seat:pendingSeat, cls, name, at:new Date().toISOString()});
+  save(all); who={cls,name}; $('qcls').value=cls; $('qname').value=name;
+  $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
+  say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}（${cls} ${name}）`);
+  $('dlg').close(); refresh(); showMine();
 };
 
 // ===== 輸入 =====
@@ -301,7 +324,7 @@ function tileFromEvent(e){
 cv.addEventListener('click',e=>{
   if(player.moving) return;
   const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
-  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${mask(b.name)}）。`,false); return; }
+  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${isMine(b)?'我':b.cls+' '+mask(b.name)}，${b.start}–${b.end}）。`,false); return; }
   if(x===player.tx&&y===player.ty){ if(s) trySit(); return; }
   const p=findPath(x,y);
   if(!p){ return; }
@@ -312,7 +335,7 @@ cv.addEventListener('mousemove',e=>{
   const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
   if(!s){ tip.style.display='none'; return; }
   const b=booked.get(s.id);
-  tip.textContent = b ? `${s.id}｜${b.sid===currentId?'我':mask(b.name)}` : `${s.id}｜空位，點一下走過去`;
+  tip.textContent = b ? `${s.id}｜${isMine(b)?'我':b.cls+' '+mask(b.name)}｜${b.start}–${b.end}` : `${s.id}｜空位，點一下走過去`;
   const st=$('stage').getBoundingClientRect();
   tip.style.left = (e.clientX-st.left)+'px'; tip.style.top=(e.clientY-st.top)+'px'; tip.style.display='block';
 });
@@ -489,11 +512,11 @@ function getStatic(slot){
 }
 
 function render(time){
-  g=ctx; ctx.drawImage(getStatic(slotIdx),0,0);
+  g=ctx; ctx.drawImage(getStatic(skyIdx),0,0);
   const pOnSeat = curSeat();
   cat(CAT[0]*TS,CAT[1]*TS,time);
   seats.forEach(s=>{
-    const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&b.sid===currentId;
+    const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&isMine(b);
     if(!b){
       const a=0.5+0.5*Math.sin(time/300+s.x);
       g.strokeStyle=`rgba(46,158,79,${0.45+0.55*a})`; g.lineWidth=2; g.strokeRect(x+4,y+6,TS-8,TS-12);
@@ -501,7 +524,7 @@ function render(time){
       TX(s.id,x+16,y+20,'bold 9px monospace','#5a3a2a');
     } else {
       if(mine) R(x+2,y+2,TS-4,TS-4,'#ffd54a77');
-      person(x,y,mine?ME:look(b.sid),s.face,true);
+      person(x,y,mine?ME:look(b.cls+b.name),s.face,true);
       if(mine){
         g.strokeStyle='#d4a017'; g.lineWidth=2; g.strokeRect(x+3,y+3,TS-6,TS-6);
         TX('♥',x+27,y+10-Math.round(Math.abs(Math.sin(time/300))*3),'bold 13px sans-serif','#ff5a8a');
@@ -524,23 +547,24 @@ let last=performance.now();
 function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; update(dt); render(now); requestAnimationFrame(loop); }
 
 // ===== 查詢 / 管理 =====
-function showMine(sid){
-  const list = load().filter(b=>b.sid===sid).sort((a,b)=>a.date.localeCompare(b.date)||a.slot-b.slot);
-  $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時段</th><th>座位</th><th></th></tr>${
-    list.map(b=>`<tr><td>${b.date}</td><td>${SLOTS[b.slot]}</td><td>${b.seat}</td><td><button class="danger" data-k="${b.date}|${b.slot}|${b.seat}">取消</button></td></tr>`).join('')}</table>`
+function showMine(){
+  if(!who){ $('mine').innerHTML=''; return; }
+  const list = load().filter(isMine).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時間</th><th>座位</th><th></th></tr>${
+    list.map(b=>`<tr><td>${fmtDate(b.date)}</td><td>${b.start}–${b.end}</td><td>${b.seat}</td><td><button class="danger" data-k="${b.date}|${b.start}|${b.seat}">取消</button></td></tr>`).join('')}</table>`
     : '<span class="stat">查無預約紀錄。</span>';
   $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=()=>{
-    const [d,s,seat]=btn.dataset.k.split('|');
-    if(!confirm(`確定取消 ${d} ${SLOTS[+s]} 座位 ${seat}？`)) return;
-    save(load().filter(b=>!(b.date===d&&b.slot==s&&b.seat===seat&&b.sid===sid)));
-    say('已取消預約。'); refresh(); showMine(sid);
+    const [d,st,seat]=btn.dataset.k.split('|');
+    if(!confirm(`確定取消 ${fmtDate(d)} ${st} 座位 ${seat}？`)) return;
+    save(load().filter(b=>!(b.date===d&&b.start===st&&b.seat===seat&&isMine(b))));
+    say('已取消預約。'); refresh(); showMine();
   });
 }
-$('qbtn').onclick = ()=>{ const sid=$('qid').value.trim(); if(!sid) return; currentId=sid; showMine(sid); refresh(); };
-$('qid').onkeydown = e=>{ if(e.key==='Enter') $('qbtn').click(); };
+$('qbtn').onclick = ()=>{ const cls=$('qcls').value.trim(), name=$('qname').value.trim(); if(!cls||!name){ $('mine').innerHTML='<span class="stat">請輸入班級和姓名。</span>'; return; } who={cls,name}; showMine(); refresh(); };
+$('qname').onkeydown = $('qcls').onkeydown = e=>{ if(e.key==='Enter') $('qbtn').click(); };
 $('csv').onclick = ()=>{
-  const rows = [['日期','時段','座位','學號','姓名','登記時間'],...load().map(b=>[b.date,SLOTS[b.slot],b.seat,b.sid,b.name,b.at])];
-  const csv = '﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const rows = [['日期','開始','結束','座位','班級','姓名','登記時間'],...load().map(b=>[b.date,b.start,b.end,b.seat,b.cls,b.name,b.at])];
+  const csv = '\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download = 'library-bookings.csv'; a.click();
 };
@@ -556,10 +580,21 @@ addEventListener('storage',refresh);
   const today=new Date();
   for(let i=0;i<DAYS_AHEAD;i++){
     const d=new Date(today); d.setDate(d.getDate()+i);
-    $('date').add(new Option(`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${i===0?' 今天':''}`, iso(d)));
+    $('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）${i===0?' 今天':''}`, iso(d)));
   }
-  SLOTS.forEach((s,i)=>$('slot').add(new Option(s,i)));
-  $('date').onchange=$('slot').onchange=e=>{ e.target.blur(); refresh(); respawn(); };
+  fillSelects();
+  ['tstart','fstart'].forEach(id=>TIMES.slice(0,-1).forEach(t=>$(id).add(new Option(t,t))));   // 開始：17:50–20:20
+  ['tend','fend'].forEach(id=>TIMES.slice(1).forEach(t=>$(id).add(new Option(t,t))));          // 結束：18:00–20:30
+  $('tstart').value=$('fstart').value=OPEN; $('tend').value=$('fend').value=CLOSE;
+  const fix = (a,b,changed)=>{                       // 結束時間一定要晚於開始時間
+    const i=TIMES.indexOf($(a).value), j=TIMES.indexOf($(b).value);
+    if(j<=i){ if(changed==='start') $(b).value=TIMES[Math.min(i+1,TIMES.length-1)]; else $(a).value=TIMES[Math.max(j-1,0)]; }
+  };
+  $('tstart').onchange=e=>{ fix('tstart','tend','start'); e.target.blur(); refresh(); respawn(); };
+  $('tend').onchange=e=>{ fix('tstart','tend','end'); e.target.blur(); refresh(); respawn(); };
+  $('date').onchange=e=>{ e.target.blur(); refresh(); respawn(); };
+  $('fstart').onchange=()=>fix('fstart','fend','start');
+  $('fend').onchange=()=>fix('fstart','fend','end');
   refresh(); requestAnimationFrame(loop);
 })();
 </script>
