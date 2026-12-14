@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圖書館座位預約登記</title>
+<style>
+  :root{--bg:#f5f3ee;--card:#fff;--ink:#2b2b2b;--mute:#777;--free:#d9f0df;--free-b:#4aa365;--taken:#e4e4e4;--mine:#ffe08a;--sel:#8ec5ff;--accent:#2f6f4f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--accent);color:#fff;padding:14px 20px}
+  header h1{margin:0;font-size:20px}
+  main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:16px}
+  .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  label{font-size:14px;color:var(--mute)}
+  select,input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #ccc}
+  button{cursor:pointer;background:var(--accent);color:#fff;border:none}
+  button.ghost{background:#eee;color:var(--ink)}
+  button.danger{background:#c0392b}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .legend span{display:inline-flex;align-items:center;gap:4px;font-size:13px;margin-right:12px}
+  .legend i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid #0003}
+  .zone h3{margin:12px 0 8px;font-size:15px}
+  .grid{display:grid;gap:8px}
+  .seat{padding:10px 0;text-align:center;border-radius:8px;background:var(--free);border:2px solid var(--free-b);color:var(--ink);font-size:14px;position:relative}
+  .seat small{display:block;font-size:11px;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 2px}
+  .seat.taken{background:var(--taken);border-color:#bbb;cursor:not-allowed;color:#888}
+  .seat.mine{background:var(--mine);border-color:#d4a017}
+  .seat.sel{background:var(--sel);border-color:#2b7bd1}
+  .table{background:#eadfc8;border-radius:10px;padding:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+  .msg{padding:8px 12px;border-radius:8px;font-size:14px}
+  .msg.ok{background:#e1f5e8;color:#1c5a35}.msg.err{background:#fde4e1;color:#8a2a1f}
+  dialog{border:none;border-radius:12px;padding:20px;max-width:340px;width:92%}
+  dialog::backdrop{background:#0006}
+  dialog form{display:grid;gap:10px}
+  .stat{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><h1>📚 圖書館座位預約登記</h1></header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label>日期 <select id="date"></select></label>
+      <label>時段 <select id="slot"></select></label>
+      <span class="stat" id="stat"></span>
+    </div>
+    <div class="legend" style="margin-top:10px">
+      <span><i style="background:var(--free)"></i>可預約</span>
+      <span><i style="background:var(--taken)"></i>已被預約</span>
+      <span><i style="background:var(--mine)"></i>我的座位</span>
+      <span><i style="background:var(--sel)"></i>已選取</span>
+    </div>
+    <div id="msg" style="margin-top:10px"></div>
+    <div id="zones"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px;font-size:17px">查詢 / 取消我的預約</h2>
+    <div class="row">
+      <input id="qid" placeholder="輸入學號／座號">
+      <button id="qbtn">查詢</button>
+    </div>
+    <div id="mine" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px;font-size:17px">管理</h2>
+    <div class="row">
+      <button class="ghost" id="csv">匯出全部預約 CSV</button>
+      <button class="danger" id="purge">清除已過期預約</button>
+    </div>
+    <p class="stat">預約資料儲存在這台電腦的瀏覽器（localStorage），不會上傳。</p>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h3 style="margin:0" id="dtitle"></h3>
+    <input id="fid" placeholder="學號／座號" required>
+    <input id="fname" placeholder="姓名" required>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="ghost" id="dcancel">取消</button>
+      <button type="submit">確認預約</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ===== 設定（可自行修改） =====
+const ZONES = [
+  {name:'自習區 A（靠窗）', prefix:'A', rows:3, cols:6},
+  {name:'自習區 B（中間）', prefix:'B', rows:3, cols:6},
+  {name:'討論區', prefix:'C', rows:2, cols:4},
+];
+const SLOTS = ['早上 08:00–12:00','下午 13:00–17:00','晚上 18:00–21:00'];
+const DAYS_AHEAD = 7;          // 可預約未來幾天
+const MAX_PER_SLOT = 1;        // 同一人同一時段最多預約幾個座位
+const KEY = 'swsh-library-bookings-v1';
+
+// ===== 資料 =====
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = d => localStorage.setItem(KEY, JSON.stringify(d));
+const $ = id => document.getElementById(id);
+const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const WD = '日一二三四五六';
+let selected = null, currentId = '';
+
+function init(){
+  const today = new Date();
+  for(let i=0;i<DAYS_AHEAD;i++){
+    const d = new Date(today); d.setDate(d.getDate()+i);
+    const o = new Option(`${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${i===0?' 今天':''}`, iso(d));
+    $('date').add(o);
+  }
+  SLOTS.forEach((s,i)=>$('slot').add(new Option(s,i)));
+  $('date').onchange=$('slot').onchange=()=>{selected=null;render()};
+  render();
+}
+
+function bookings(){ return load().filter(b=>b.date===$('date').value && b.slot==$('slot').value); }
+
+function render(){
+  const bs = bookings(), map = Object.fromEntries(bs.map(b=>[b.seat,b]));
+  let total = 0; const box = $('zones'); box.innerHTML='';
+  ZONES.forEach(z=>{
+    const wrap = document.createElement('div'); wrap.className='zone';
+    wrap.innerHTML = `<h3>${z.name}</h3>`;
+    const g = document.createElement('div'); g.className='grid table';
+    g.style.gridTemplateColumns = `repeat(${z.cols},1fr)`;
+    for(let r=0;r<z.rows;r++)for(let c=0;c<z.cols;c++){
+      const id = z.prefix + String(r*z.cols+c+1).padStart(2,'0'); total++;
+      const b = map[id], btn = document.createElement('button');
+      btn.className = 'seat' + (b ? (b.sid===currentId?' mine':' taken') : '') + (selected===id?' sel':'');
+      btn.innerHTML = id + (b ? `<small>${mask(b.name)}</small>` : '');
+      if(b) btn.disabled = true; else btn.onclick = ()=>pick(id);
+      g.appendChild(btn);
+    }
+    wrap.appendChild(g); box.appendChild(wrap);
+  });
+  $('stat').textContent = `剩餘 ${total-bs.length} / ${total} 個座位`;
+}
+
+const mask = n => n.length<=1 ? n : n[0] + '○'.repeat(n.length-2) + (n.length>2?n[n.length-1]:'○');
+const say = (t,ok=true)=>{ $('msg').innerHTML = t?`<div class="msg ${ok?'ok':'err'}">${t}</div>`:'' };
+
+function pick(id){
+  selected = id; render(); say('');
+  $('dtitle').textContent = `預約座位 ${id}`;
+  $('fid').value = currentId || ''; $('fname').value = '';
+  $('dlg').showModal();
+}
+$('dcancel').onclick = ()=>{ $('dlg').close(); selected=null; render(); };
+$('form').onsubmit = e=>{
+  e.preventDefault();
+  const sid = $('fid').value.trim(), name = $('fname').value.trim();
+  if(!sid || !name) return;
+  const date=$('date').value, slot=+$('slot').value, all=load();
+  if(all.some(b=>b.date===date&&b.slot===slot&&b.seat===selected)){ say('這個座位剛被預約了，請重新選擇。',false); $('dlg').close(); selected=null; render(); return; }
+  if(all.filter(b=>b.date===date&&b.slot===slot&&b.sid===sid).length>=MAX_PER_SLOT){
+    say(`同一時段最多只能預約 ${MAX_PER_SLOT} 個座位，請先取消原有預約。`,false); $('dlg').close(); selected=null; render(); return; }
+  all.push({date,slot,seat:selected,sid,name,at:new Date().toISOString()});
+  save(all); currentId = sid; $('qid').value = sid;
+  say(`✅ 預約成功：${date} ${SLOTS[slot]} 座位 ${selected}（${name}）`);
+  $('dlg').close(); selected=null; render(); showMine(sid);
+};
+
+function showMine(sid){
+  const list = load().filter(b=>b.sid===sid).sort((a,b)=>a.date.localeCompare(b.date)||a.slot-b.slot);
+  $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時段</th><th>座位</th><th></th></tr>${
+    list.map(b=>`<tr><td>${b.date}</td><td>${SLOTS[b.slot]}</td><td>${b.seat}</td><td><button class="danger" data-k="${b.date}|${b.slot}|${b.seat}">取消</button></td></tr>`).join('')}</table>`
+    : '<span class="stat">查無預約紀錄。</span>';
+  $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=()=>{
+    const [d,s,seat]=btn.dataset.k.split('|');
+    if(!confirm(`確定取消 ${d} ${SLOTS[+s]} 座位 ${seat}？`)) return;
+    save(load().filter(b=>!(b.date===d&&b.slot==s&&b.seat===seat&&b.sid===sid)));
+    say('已取消預約。'); render(); showMine(sid);
+  });
+}
+$('qbtn').onclick = ()=>{ const sid=$('qid').value.trim(); if(!sid) return; currentId=sid; showMine(sid); render(); };
+$('qid').onkeydown = e=>{ if(e.key==='Enter') $('qbtn').click(); };
+
+$('csv').onclick = ()=>{
+  const rows = [['日期','時段','座位','學號','姓名','登記時間'],...load().map(b=>[b.date,SLOTS[b.slot],b.seat,b.sid,b.name,b.at])];
+  const csv = '﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = 'library-bookings.csv'; a.click();
+};
+$('purge').onclick = ()=>{
+  const t = iso(new Date()), all = load(), keep = all.filter(b=>b.date>=t);
+  if(!confirm(`將刪除 ${all.length-keep.length} 筆已過期預約，確定嗎？`)) return;
+  save(keep); render(); say('已清除過期預約。');
+};
+init();
+</script>
+</body>
+</html>
