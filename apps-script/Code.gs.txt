@@ -13,8 +13,9 @@ const TZ = 'Asia/Taipei';
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;      // 可預約時間區間，每 10 分鐘一格
 const SEAT_PREFIXES = 'ABCDEF', SEATS_PER_TABLE = 10;   // A01–F10，共 60 席
 const SHEET_BOOK = '預約', SHEET_PERIOD = '自習日', SHEET_CLOSED = '休館日', SHEET_ROSTER = '名單';
-const HEAD = ['登記時間', '日期', '開始', '結束', '座位', '班級', '學號', '姓名', '狀態', '取消時間'];
-const C = {at: 0, date: 1, start: 2, end: 3, seat: 4, cls: 5, sid: 6, name: 7, status: 8, cancelAt: 9};
+const HEAD = ['登記時間', '日期', '開始', '結束', '座位', '班級', '學號', '姓名', '狀態', '取消時間', '取消碼'];
+const C = {at: 0, date: 1, start: 2, end: 3, seat: 4, cls: 5, sid: 6, name: 7, status: 8, cancelAt: 9, code: 10};
+const MAX_CANCEL_FAILS = 5, FAIL_WINDOW_SEC = 600;   // 取消碼連續輸錯 5 次，鎖定 10 分鐘
 const OK = '有效', CANCELLED = '已取消';
 
 // ---------- 第一次使用：執行一次這個函式 ----------
@@ -145,7 +146,7 @@ function bookings_() {                       // 全部紀錄（含已取消）�
   return sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues().map((r, i) => ({
     row: i + 2, at: txt_(r[C.at], 'yyyy-MM-dd HH:mm:ss'), date: txt_(r[C.date], 'yyyy-MM-dd'),
     start: txt_(r[C.start], 'HH:mm'), end: txt_(r[C.end], 'HH:mm'), seat: txt_(r[C.seat], '@'),
-    cls: txt_(r[C.cls], '@'), sid: txt_(r[C.sid], '@'), name: txt_(r[C.name], '@'), status: txt_(r[C.status], '@'),
+    cls: txt_(r[C.cls], '@'), sid: txt_(r[C.sid], '@'), name: txt_(r[C.name], '@'), status: txt_(r[C.status], '@'), code: txt_(r[C.code], '@'),
   })).filter(b => b.date);
 }
 const active_ = list => list.filter(b => b.status === OK);
@@ -186,6 +187,7 @@ function book_(p) {
   const roster = readRows_(SHEET_ROSTER, 2, ['@', '@']).filter(r => r[0]);
   if (roster.length && !roster.some(r => r[0] === sid && r[1] === name)) fail_('名單中找不到這組學號與姓名，請確認是否填寫正確');
 
+  let result;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) fail_('現在預約的人很多，請再按一次確認預約');
   try {
@@ -199,21 +201,33 @@ function book_(p) {
     const at = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_BOOK);
     const row = sh.getLastRow() + 1;
-    sh.getRange(row, 1, 1, HEAD.length).setNumberFormat('@').setValues([[at, date, start, end, seat, cls, sid, name, OK, '']]);
+    const code = ('000' + Math.floor(Math.random() * 10000)).slice(-4);       // 4 位數取消碼，只在預約成功時告訴學生一次
+    const hc = sh.getRange(1, C.code + 1);
+    if (!hc.getValue()) hc.setValue('取消碼').setFontWeight('bold').setBackground('#d9f2e6');      // 舊試算表補上表頭
+    sh.getRange(row, 1, 1, HEAD.length).setNumberFormat('@').setValues([[at, date, start, end, seat, cls, sid, name, OK, '', code]]);
     SpreadsheetApp.flush();
+    result = {ok: true, code: code};
   } finally { lock.releaseLock(); }
-  return {ok: true};
+  return result;
 }
 
 function cancel_(p) {
-  const sid = String(p.sid || '').trim(), name = String(p.name || '').trim();
+  const sid = String(p.sid || '').trim(), name = String(p.name || '').trim(), code = String(p.code || '').trim();
   const date = String(p.date || ''), start = String(p.start || ''), seat = String(p.seat || '');
   if (!sid || !name) fail_('請輸入學號和姓名');
+  if (!/^\d{4}$/.test(code)) fail_('請輸入 4 位數的取消碼');
+  const cache = CacheService.getScriptCache(), key = 'cancelfail_' + sid;
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_CANCEL_FAILS) fail_('輸入錯誤太多次，請 10 分鐘後再試，或洽圖書館老師協助取消');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) fail_('現在系統忙碌，請再按一次');
   try {
     const b = active_(bookings_()).find(x => x.date === date && x.start === start && x.seat === seat && mine_flag_(x, sid, name));
-    if (!b) fail_('找不到這筆預約（可能已經取消）');
+    if (!b || !b.code || b.code !== code) {
+      cache.put(key, String(fails + 1), FAIL_WINDOW_SEC);
+      fail_(b && !b.code ? '這筆預約沒有取消碼，請洽圖書館老師協助取消' : '學號、姓名或取消碼不正確，或這筆預約已經取消');
+    }
+    cache.remove(key);
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_BOOK);
     sh.getRange(b.row, C.status + 1, 1, 2).setValues([[CANCELLED, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss')]]);
     SpreadsheetApp.flush();

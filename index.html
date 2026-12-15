@@ -125,12 +125,25 @@
       <input id="csid" placeholder="學號" inputmode="numeric">
       <input id="cname" placeholder="姓名">
     </div>
+    <input id="ccode" placeholder="取消碼（4 位數字）" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="stat">取消碼是預約成功時顯示的 4 位數字。忘記的話，請洽圖書館老師。</div>
     <div id="cerr"></div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="ghost" id="cclose">不取消</button>
       <button type="submit" class="danger">取消預約</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="okdlg">
+  <div style="display:grid;gap:10px;text-align:center">
+    <h3 style="margin:0">✅ 預約成功</h3>
+    <div id="okinfo"></div>
+    <div class="stat">你的取消碼</div>
+    <div id="okcode" style="font-size:44px;font-weight:800;letter-spacing:10px;color:#d6457a"></div>
+    <div class="stat">請<b>截圖或記下來</b>！之後要取消這筆預約時，需要輸入這組數字。忘記的話，請洽圖書館老師。</div>
+    <button id="okclose">我記下了</button>
+  </div>
 </dialog>
 
 <script>
@@ -225,7 +238,9 @@ function localBook(nb){                      // 單機測試模式的檢查（�
   if(all.some(b=>b.sid===nb.sid && b.name!==nb.name)) throw new Error('這個學號已登記為其他姓名，請確認學號與姓名是否正確。');
   const dup=all.find(b=>b.sid===nb.sid && b.date===nb.date && overlap(b,nb));
   if(dup) throw new Error(`你在這段時間已預約了 ${dup.seat}（${dup.start}–${dup.end}），請先取消再預約。`);
-  all.push({...nb, at:new Date().toISOString()}); save(all);
+  const code=('000'+Math.floor(Math.random()*10000)).slice(-4);
+  all.push({...nb, code, at:new Date().toISOString()}); save(all);
+  return code;
 }
 const store = {
   async config(){ return USE_API ? api('config') : {periods:EXAM_PERIODS, closed:CLOSED_DATES}; },
@@ -233,15 +248,15 @@ const store = {
     if(USE_API) return (await api('list',{date, sid:who&&who.sid, name:who&&who.name})).bookings.map(b=>({...b,date}));
     return load().filter(b=>b.date===date).map(b=>({date:b.date,seat:b.seat,start:b.start,end:b.end,cls:b.cls,name:b.name,mine:mineOf(b)}));
   },
-  async book(b){ if(USE_API) await api('book',b); else localBook(b); },
+  async book(b){ return USE_API ? (await api('book',b)).code : localBook(b); },
   async mine(){
     if(USE_API) return (await api('mine',{sid:who.sid,name:who.name})).bookings;
     return load().filter(mineOf).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
   },
-  async cancel(date,start,seat,id=who){
-    if(USE_API){ await api('cancel',{date,start,seat,sid:id.sid,name:id.name}); return; }
-    const all=load(), hit=b=>b.date===date&&b.start===start&&b.seat===seat&&b.sid===id.sid&&b.name===id.name;
-    if(!all.some(hit)) throw new Error('找不到這筆預約（可能已經取消）');
+  async cancel(date,start,seat,id,code){
+    if(USE_API){ await api('cancel',{date,start,seat,sid:id.sid,name:id.name,code}); return; }
+    const all=load(), hit=b=>b.date===date&&b.start===start&&b.seat===seat&&b.sid===id.sid&&b.name===id.name&&b.code===code;
+    if(!all.some(hit)) throw new Error('學號、姓名或取消碼不正確，或這筆預約已經取消');
     save(all.filter(b=>!hit(b)));
   },
 };
@@ -381,32 +396,35 @@ function trySit(){
 $('sit').onclick = trySit;
 $('dcancel').onclick = ()=>$('dlg').close();
 let cancelTarget = null;
-function openCancel(b, seatId){
-  const mine = isMine(b);
+function openCancel(b, seatId, forceMine){
+  const mine = forceMine || isMine(b);
   cancelTarget = {date:b.date, start:b.start, seat:seatId};
   $('ctitle').textContent = mine ? `取消座位 ${seatId} 的預約？` : `座位 ${seatId} 已被預約`;
-  $('cinfo').innerHTML = `<div>${fmtDate(b.date)} ${esc(b.start)}–${esc(b.end)}${mine?'':'｜'+esc(b.cls)+' '+esc(mask(b.name))}</div>`+
-    `<div class="stat" style="margin-top:4px">${mine?'取消後，座位會立刻釋出給其他同學。':'如果是你預約的，輸入學號和姓名就能取消。'}</div>`;
+  $('cinfo').innerHTML = `<div>${fmtDate(b.date)} ${esc(b.start)}–${esc(b.end)}${mine&&!b.cls?'':'｜'+esc(b.cls||'')+(mine?'':' '+esc(mask(b.name)))}</div>`+
+    `<div class="stat" style="margin-top:4px">${mine?'輸入取消碼後，座位會立刻釋出給其他同學。':'如果是你預約的，輸入學號、姓名和取消碼就能取消。'}</div>`;
   $('cwho').style.display = mine ? 'none' : 'grid';
-  $('csid').value = who ? who.sid : ''; $('cname').value = who ? who.name : '';
+  $('csid').value = who ? who.sid : ''; $('cname').value = who ? who.name : ''; $('ccode').value = '';
   $('cerr').innerHTML=''; held.length=0; path=[]; say('');
   $('cdlg').showModal();
 }
 $('cclose').onclick = ()=>$('cdlg').close();
+$('okclose').onclick = ()=>$('okdlg').close();
 $('cform').onsubmit = async e=>{
   e.preventDefault();
   if(!cancelTarget) return;
   const mine = $('cwho').style.display==='none';
   const ident = mine ? who : {sid:$('csid').value.trim(), name:$('cname').value.trim()};
+  const code = $('ccode').value.trim();
   if(!ident || !ident.sid || !ident.name){ $('cerr').innerHTML='<div class="msg err">請輸入學號和姓名。</div>'; return; }
+  if(!/^\d{4}$/.test(code)){ $('cerr').innerHTML='<div class="msg err">請輸入 4 位數的取消碼。</div>'; return; }
   const btn=$('cform').querySelector('[type=submit]'); btn.disabled=true; btn.textContent='取消中…';
   try{
-    await store.cancel(cancelTarget.date, cancelTarget.start, cancelTarget.seat, ident);
+    await store.cancel(cancelTarget.date, cancelTarget.start, cancelTarget.seat, ident, code);
     who = {...(who||{}), sid:ident.sid, name:ident.name}; $('qsid').value=ident.sid; $('qname').value=ident.name;
     say(`已取消 ${fmtDate(cancelTarget.date)} ${cancelTarget.start} 座位 ${esc(cancelTarget.seat)} 的預約。`);
     $('cdlg').close(); await loadDay(); showMine();
   }catch(err){
-    $('cerr').innerHTML=`<div class="msg err">${esc(err.message.includes('找不到這筆預約') ? '學號或姓名不符，或這筆預約已經取消。' : err.message)}</div>`; reload();
+    $('cerr').innerHTML=`<div class="msg err">${esc(err.message)}</div>`; reload();
   }
   finally{ btn.disabled=false; btn.textContent='取消預約'; }
 };
@@ -420,11 +438,12 @@ $('form').onsubmit = async e=>{
   if(toMin(nb.end)<=toMin(nb.start)){ derr('結束時間要晚於開始時間。'); return; }
   const btn=$('form').querySelector('[type=submit]'); btn.disabled=true; btn.textContent='送出中…';
   try{
-    await store.book({...nb, seat:pendingSeat, cls, sid, name});
+    const code = await store.book({...nb, seat:pendingSeat, cls, sid, name});
     who={cls,sid,name}; $('qsid').value=sid; $('qname').value=name;
     $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
     say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}（${esc(cls)} ${esc(sid)} ${esc(name)}）`);
     $('dlg').close(); await loadDay(); showMine();
+    if(code){ $('okinfo').textContent=`${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}`; $('okcode').textContent=code; $('okdlg').showModal(); }
   }catch(err){ derr(esc(err.message)); reload(); }
   finally{ btn.disabled=false; btn.textContent='確認預約'; }
 };
@@ -433,7 +452,7 @@ $('form').onsubmit = async e=>{
 const KEYMAP = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
 const typing = t => t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
 addEventListener('keydown',e=>{
-  if($('dlg').open || $('cdlg').open || typing(e.target)) return;
+  if($('dlg').open || $('cdlg').open || $('okdlg').open || typing(e.target)) return;
   const d=KEYMAP[e.key];
   if(d){ e.preventDefault(); if(!held.includes(d)) held.push(d); }
   else if(e.key===' '||e.key==='Enter'){ if(e.target.tagName==='BUTTON') return; e.preventDefault(); trySit(); }
@@ -694,12 +713,10 @@ async function showMine(){
   $('mine').innerHTML = list.length ? `<table><tr><th>日期</th><th>時間</th><th>座位</th><th></th></tr>${
     list.map(b=>`<tr><td>${fmtDate(b.date)}</td><td>${b.start}–${b.end}</td><td>${esc(b.seat)}</td><td><button class="danger" data-k="${esc(b.date)}|${esc(b.start)}|${esc(b.seat)}">取消</button></td></tr>`).join('')}</table>`
     : '<span class="stat">查無預約紀錄。</span>';
-  $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=async()=>{
+  $('mine').querySelectorAll('button[data-k]').forEach(btn=>btn.onclick=()=>{
     const [d,st,seat]=btn.dataset.k.split('|');
-    if(!confirm(`確定取消 ${fmtDate(d)} ${st} 座位 ${seat}？`)) return;
-    btn.disabled=true;
-    try{ await store.cancel(d,st,seat); say('已取消預約。'); await loadDay(); showMine(); }
-    catch(e){ btn.disabled=false; say(esc(e.message),false); }
+    const row=list.find(x=>x.date===d&&x.start===st&&x.seat===seat);
+    if(row) openCancel(row, seat, true);
   });
 }
 $('qbtn').onclick = async ()=>{
