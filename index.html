@@ -441,10 +441,12 @@ $('form').onsubmit = async e=>{
     const code = await store.book({...nb, seat:pendingSeat, cls, sid, name});
     who={cls,sid,name}; $('qsid').value=sid; $('qname').value=name;
     $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
-    say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}（${esc(cls)} ${esc(sid)} ${esc(name)}）`);
-    $('dlg').close(); await loadDay(); showMine();
-    if(code){ $('okinfo').textContent=`${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}`; $('okcode').textContent=code; $('okdlg').showModal(); }
+    $('dlg').close();                       // 先顯示取消碼，再慢慢更新畫面（避免重新整理失敗或太慢時看不到取消碼）
+    if(code){ $('okinfo').textContent=`${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}`; $('okcode').textContent=code; $('okdlg').showModal();
+      say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}（${esc(cls)} ${esc(sid)} ${esc(name)}）　取消碼：<b>${esc(code)}</b>`); }
     else if(USE_API) say(`⚠️ 預約已經成功，但系統<b>沒有回傳取消碼</b>：後端程式可能還沒更新到最新版，請通知圖書館老師重新部署 Apps Script。${esc(pendingSeat)} 的預約仍然有效，目前只能請老師協助取消。`,false);
+    else say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}`);
+    try{ await loadDay(); showMine(); }catch(_){}
   }catch(err){ derr(esc(err.message)); reload(); }
   finally{ btn.disabled=false; btn.textContent='確認預約'; }
 };
