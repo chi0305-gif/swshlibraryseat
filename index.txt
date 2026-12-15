@@ -70,7 +70,7 @@
       <span>🧍 你是戴紅帽的小人</span>
     </div>
     <div id="stage">
-      <canvas id="cv" width="464" height="512"></canvas>
+      <canvas id="cv" width="432" height="512"></canvas>
       <div id="tip"></div>
     </div>
     <div id="hint"></div>
@@ -190,11 +190,11 @@ const SKY = [   // 窗外天色：17:50–18:30 黃昏，之後夜晚
 ];
 
 // ===== 地圖資料 =====
-const TS = 32, W = 15, H = 16;
+const TS = 32, W = 14, H = 16;
 const CW = W*TS - 16;            // 畫布實際寬度：最右邊的書櫃只留半格（16 像素）
-const RIGHT_SHELF_X = 14;        // 右側書櫃（半格寬）
+const RIGHT_SHELF_X = 13;        // 右側書櫃（半格寬），緊貼著右排座位，中間沒有走道
 const DOOR_X = 6;                // 入口是 2 格寬的雙開門（走道 6–7 兩格寬）
-const PLANTS = [[13,2],[13,14]], CAT = [7,13];
+const PLANTS = [], CAT = [7,13];
 const solid = Array.from({length:H},()=>Array(W).fill(false));
 const seats = [], seatAtPos = new Map(), seatById = new Map();
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -575,7 +575,7 @@ function glass(gx,gy,gw,gh,sk,seed){
   }
 }
 function windowTop(x0,idx,sk){
-  const gx=x0*TS+5, gy=7, gw=3*TS-10, gh=40;
+  const gx=x0*TS+5, gy=7, gw=2.6*TS-10, gh=40;
   R(gx-3,gy-3,gw+6,gh+6,'#fffaf0'); glass(gx,gy,gw,gh,sk,idx);
   R(gx+gw/3-1,gy,3,gh,'#fffaf0'); R(gx+2*gw/3-1,gy,3,gh,'#fffaf0'); R(gx,gy+gh/2-1,gw,3,'#fffaf0');
   R(gx-3,gy-3,9,gh+6,'#ffc2d4'); R(gx-3,gy-3,3,gh+6,'#ffadc6'); R(gx+gw-6,gy-3,9,gh+6,'#ffc2d4'); R(gx+gw,gy-3,3,gh+6,'#ffadc6');
@@ -629,7 +629,7 @@ function drawStatic(slot){
   });
   // 陽光／月光
   g.fillStyle = sk.night ? 'rgba(160,185,255,0.12)' : 'rgba(255,240,170,0.22)';
-  for(let i=0;i<4;i++){ const x0=(0.8+i*3.5)*TS+4;
+  for(let i=0;i<4;i++){ const x0=(0.9+i*3.3)*TS+4;
     g.beginPath(); g.moveTo(x0,2*TS); g.lineTo(x0+3*TS-8,2*TS); g.lineTo(x0+3*TS+20,2*TS+96); g.lineTo(x0+28,2*TS+96); g.fill(); }
   [3,7,11].forEach(y0=>{ g.beginPath(); g.moveTo(TS,y0*TS+4); g.lineTo(TS,(y0+3)*TS-4); g.lineTo(TS+84,(y0+3)*TS+22); g.lineTo(TS+84,y0*TS+30); g.fill(); });
   // 牆
@@ -642,7 +642,7 @@ function drawStatic(slot){
   R(0,2*TS-4,W*TS,4,'#e5cda3'); R(0,0,W*TS,3,'#f3dfba');                 // 踢腳線／天花線
   for(let y=2;y<H-1;y++){ R(TS-3,y*TS,3,TS,'#00000010'); }
   // 窗戶
-  [0.8,4.3,7.8,11.3].forEach((x0,i)=>windowTop(x0,i,sk));
+  [0.9,4.2,7.5,10.8].forEach((x0,i)=>windowTop(x0,i,sk));
   [3,7,11].forEach((y0,i)=>windowLeft(y0,i,sk));
   // 下牆：標語與入口
   R(1*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(1*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');
@@ -805,6 +805,6 @@ function setClosed(html){
   setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
-<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v3.5（椅子加大）</p>
+<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v3.6（書櫃緊貼座位）</p>
 </body>
 </html>
