@@ -58,7 +58,7 @@
     </div>
     <p class="stat" id="note" style="margin:8px 0 0"></p>
     <div class="legend">
-      <span><i style="background:#f8ecd4;border:3px solid #1f9d4c"></i>空椅子（綠框＋小箭頭）</span>
+      <span><i style="background:#f8ecd4;border-color:#8c6a4a"></i>空椅子（米白色）</span>
       <span><i style="background:#9fb8f0"></i>別人坐著</span>
       <span><i style="background:#ffd54a;border-color:#b8860b"></i>我的座位（♥）</span>
       <span>🧍 你是戴紅帽的小人</span>
@@ -593,13 +593,13 @@ function render(time){
   seats.forEach(s=>{
     const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&isMine(b);
     if(!b){
-      const a=0.5+0.5*Math.sin(time/300+s.x*0.7);
-      g.lineWidth=5; g.strokeStyle='#ffffff'; g.strokeRect(x+3.5,y+5.5,TS-7,TS-11);                         // 外層白框（任何底色都看得清）
-      g.lineWidth=3; g.strokeStyle=`rgb(${Math.round(20+60*a)},${Math.round(160+60*a)},${Math.round(70+50*a)})`; g.strokeRect(x+3.5,y+5.5,TS-7,TS-11);   // 綠框，只在深淺綠之間變化
-      const bob=Math.round(a*2), ay = s.face==='down' ? y-3-bob : y+TS+3+bob;                              // 椅子外側的小箭頭
-      if(s.face==='down'){ R(x+12,ay,9,2,'#1f9d4c'); R(x+13,ay+2,7,2,'#1f9d4c'); R(x+15,ay+4,3,2,'#1f9d4c'); }
-      else { R(x+15,ay,3,2,'#1f9d4c'); R(x+13,ay+2,7,2,'#1f9d4c'); R(x+12,ay+4,9,2,'#1f9d4c'); }
-      TX(s.id,x+16,y+20,'bold 9px monospace','#5a3a2a');
+      // 空位不畫框，畫面保持乾淨；只有「點了要走過去的位子」和「小人正站著的位子」才亮起並顯示座位編號
+      if(walkTarget===s.id || (pOnSeat && pOnSeat.id===s.id)){
+        R(x+4,y+6,TS-8,TS-12,'#baffd0aa');
+        g.lineWidth=4; g.strokeStyle='#ffffff'; g.strokeRect(x+3,y+5,TS-6,TS-10);
+        g.lineWidth=2; g.strokeStyle='#12b955'; g.strokeRect(x+3,y+5,TS-6,TS-10);
+        TX(s.id,x+16,y+20,'bold 9px monospace','#1b5e3a');
+      }
     } else {
       chair(x,y,s.face,true);
       if(mine) R(x+2,y+2,TS-4,TS-4,'#ffd54a77');
