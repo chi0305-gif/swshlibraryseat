@@ -58,7 +58,7 @@
     </div>
     <p class="stat" id="note" style="margin:8px 0 0"></p>
     <div class="legend">
-      <span><i style="background:#c8f0cf;border-color:#2e9e4f"></i>空椅子（閃綠框）</span>
+      <span><i style="background:#f8ecd4;border:3px solid #1f9d4c"></i>空椅子（綠框＋小箭頭）</span>
       <span><i style="background:#9fb8f0"></i>別人坐著</span>
       <span><i style="background:#ffd54a;border-color:#b8860b"></i>我的座位（♥）</span>
       <span>🧍 你是戴紅帽的小人</span>
@@ -445,10 +445,11 @@ function person(x,y,c,dir,sit){
   if(c.hat){ R(x+7,y+3,18,5,'#e5484d'); R(x+9,y+1,14,4,'#e5484d'); R(x+9,y+2,14,1,'#ff8a8e');
     if(dir==='down') R(x+7,y+7,18,2,'#b8282d'); }
 }
-function chair(x,y,face,th){
-  R(x+6,y+9,20,18,th.chairD); R(x+7,y+8,18,18,th.chair); R(x+9,y+11,14,3,'#ffffff55');
-  if(face==='down'){ R(x+6,y+3,20,7,th.chairD); R(x+8,y+4,16,3,th.chair); }
-  else { R(x+6,y+23,20,7,th.chairD); R(x+8,y+25,16,3,th.chair); }
+function chair(x,y,face,dim){         // 所有椅子統一配色；dim＝有人坐的位子，顏色壓暗
+  const frame=dim?'#8a7d6e':'#8c6a4a', seat=dim?'#c9bfae':'#f8ecd4', hi=dim?'#ffffff22':'#ffffffaa';
+  R(x+6,y+9,20,18,frame); R(x+7,y+8,18,18,seat); R(x+9,y+11,14,3,hi);
+  if(face==='down'){ R(x+6,y+3,20,7,frame); R(x+8,y+4,16,3,dim?'#b3a898':'#a98560'); }
+  else { R(x+6,y+23,20,7,frame); R(x+8,y+25,16,3,dim?'#b3a898':'#a98560'); }
 }
 function plant(x,y){
   R(x+8,y+27,16,3,'#0002');
@@ -573,7 +574,7 @@ function drawStatic(slot){
     }
   });
   // 椅子
-  seats.forEach(s=>chair(s.x*TS,s.y*TS,s.face,THEMES[s.id[0]]));
+  seats.forEach(s=>chair(s.x*TS,s.y*TS,s.face,false));
   // 盆栽
   PLANTS.forEach(([x,y])=>plant(x*TS,y*TS));
 }
@@ -592,11 +593,15 @@ function render(time){
   seats.forEach(s=>{
     const x=s.x*TS,y=s.y*TS, b=booked.get(s.id), mine=b&&isMine(b);
     if(!b){
-      const a=0.5+0.5*Math.sin(time/300+s.x);
-      g.strokeStyle=`rgba(46,158,79,${0.45+0.55*a})`; g.lineWidth=2; g.strokeRect(x+4,y+6,TS-8,TS-12);
-      TX(s.id,x+16,y+21,'bold 9px monospace','#fff');
+      const a=0.5+0.5*Math.sin(time/300+s.x*0.7);
+      g.lineWidth=5; g.strokeStyle='#ffffff'; g.strokeRect(x+3.5,y+5.5,TS-7,TS-11);                         // 外層白框（任何底色都看得清）
+      g.lineWidth=3; g.strokeStyle=`rgb(${Math.round(20+60*a)},${Math.round(160+60*a)},${Math.round(70+50*a)})`; g.strokeRect(x+3.5,y+5.5,TS-7,TS-11);   // 綠框，只在深淺綠之間變化
+      const bob=Math.round(a*2), ay = s.face==='down' ? y-3-bob : y+TS+3+bob;                              // 椅子外側的小箭頭
+      if(s.face==='down'){ R(x+12,ay,9,2,'#1f9d4c'); R(x+13,ay+2,7,2,'#1f9d4c'); R(x+15,ay+4,3,2,'#1f9d4c'); }
+      else { R(x+15,ay,3,2,'#1f9d4c'); R(x+13,ay+2,7,2,'#1f9d4c'); R(x+12,ay+4,9,2,'#1f9d4c'); }
       TX(s.id,x+16,y+20,'bold 9px monospace','#5a3a2a');
     } else {
+      chair(x,y,s.face,true);
       if(mine) R(x+2,y+2,TS-4,TS-4,'#ffd54a77');
       person(x,y,mine?ME:look(b.cls+b.name),s.face,true);
       if(mine){
