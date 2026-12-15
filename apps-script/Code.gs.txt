@@ -65,7 +65,7 @@ function ensureSetup_() {           // 分頁不存在就自動建立（不必�
 }
 function status_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return {ok: true, service: '圖書館座位預約後端運作中', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length};
+  return {ok: true, service: '圖書館座位預約後端運作中', version: 'v3-取消碼', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length};
 }
 function handle_(p) {
   try {
