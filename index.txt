@@ -117,6 +117,22 @@
   </form>
 </dialog>
 
+<dialog id="cdlg">
+  <form method="dialog" id="cform">
+    <h3 style="margin:0" id="ctitle"></h3>
+    <div id="cinfo"></div>
+    <div id="cwho" style="display:grid;gap:10px">
+      <input id="csid" placeholder="學號" inputmode="numeric">
+      <input id="cname" placeholder="姓名">
+    </div>
+    <div id="cerr"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="ghost" id="cclose">不取消</button>
+      <button type="submit" class="danger">取消預約</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 // ===== 設定（可自行修改） =====
 // ★ 預約資料要存到 Google 試算表：把 Apps Script「網頁應用程式」的網址貼在下面（做法見 apps-script/設定教學.md）。
@@ -222,9 +238,11 @@ const store = {
     if(USE_API) return (await api('mine',{sid:who.sid,name:who.name})).bookings;
     return load().filter(mineOf).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
   },
-  async cancel(date,start,seat){
-    if(USE_API){ await api('cancel',{date,start,seat,sid:who.sid,name:who.name}); return; }
-    save(load().filter(b=>!(b.date===date&&b.start===start&&b.seat===seat&&mineOf(b))));
+  async cancel(date,start,seat,id=who){
+    if(USE_API){ await api('cancel',{date,start,seat,sid:id.sid,name:id.name}); return; }
+    const all=load(), hit=b=>b.date===date&&b.start===start&&b.seat===seat&&b.sid===id.sid&&b.name===id.name;
+    if(!all.some(hit)) throw new Error('找不到這筆預約（可能已經取消）');
+    save(all.filter(b=>!hit(b)));
   },
 };
 let dayCache = [], dayTok = 0, cfgDebug = null;
@@ -340,7 +358,7 @@ function curSeat(){ return player.moving ? null : seatAtPos.get(player.ty*W+play
 function updateHint(){
   const s = curSeat(), el=$('hint');
   if(!s) el.textContent='👣 走到空椅子上，按「空白鍵」或點「坐下預約」。';
-  else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，已預約（${booked.get(s.id).cls} ${booked.get(s.id).name}）。`;
+  else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，已預約（${booked.get(s.id).cls} ${booked.get(s.id).name}）。想取消的話，點一下這張椅子。`;
   else el.textContent = `🪑 你站在空椅子 ${s.id} 上，按「空白鍵」或點「坐下預約」就能登記。`;
 }
 function fillSelects(){
@@ -351,7 +369,7 @@ function trySit(){
   if(closedNow){ say('目前沒有可預約的自習日，圖書館閱覽室平常不開放。',false); return; }
   const s = curSeat();
   if(!s){ say('請先走到一張空椅子上。',false); return; }
-  if(booked.has(s.id)){ say(`${s.id} 在這段時間已經有人預約了。`,false); return; }
+  if(booked.has(s.id)){ say(isMine(booked.get(s.id)) ? `這是你預約的座位 ${s.id}。想取消的話，點一下地圖上的這張椅子就可以。` : `${s.id} 在這段時間已經有人預約了。`,false); return; }
   pendingSeat = s.id;
   const v=view();
   $('dtitle').textContent = `預約座位 ${s.id}`;
@@ -362,6 +380,36 @@ function trySit(){
 }
 $('sit').onclick = trySit;
 $('dcancel').onclick = ()=>$('dlg').close();
+let cancelTarget = null;
+function openCancel(b, seatId){
+  const mine = isMine(b);
+  cancelTarget = {date:b.date, start:b.start, seat:seatId};
+  $('ctitle').textContent = mine ? `取消座位 ${seatId} 的預約？` : `座位 ${seatId} 已被預約`;
+  $('cinfo').innerHTML = `<div>${fmtDate(b.date)} ${esc(b.start)}–${esc(b.end)}${mine?'':'｜'+esc(b.cls)+' '+esc(mask(b.name))}</div>`+
+    `<div class="stat" style="margin-top:4px">${mine?'取消後，座位會立刻釋出給其他同學。':'如果是你預約的，輸入學號和姓名就能取消。'}</div>`;
+  $('cwho').style.display = mine ? 'none' : 'grid';
+  $('csid').value = who ? who.sid : ''; $('cname').value = who ? who.name : '';
+  $('cerr').innerHTML=''; held.length=0; path=[]; say('');
+  $('cdlg').showModal();
+}
+$('cclose').onclick = ()=>$('cdlg').close();
+$('cform').onsubmit = async e=>{
+  e.preventDefault();
+  if(!cancelTarget) return;
+  const mine = $('cwho').style.display==='none';
+  const ident = mine ? who : {sid:$('csid').value.trim(), name:$('cname').value.trim()};
+  if(!ident || !ident.sid || !ident.name){ $('cerr').innerHTML='<div class="msg err">請輸入學號和姓名。</div>'; return; }
+  const btn=$('cform').querySelector('[type=submit]'); btn.disabled=true; btn.textContent='取消中…';
+  try{
+    await store.cancel(cancelTarget.date, cancelTarget.start, cancelTarget.seat, ident);
+    who = {...(who||{}), sid:ident.sid, name:ident.name}; $('qsid').value=ident.sid; $('qname').value=ident.name;
+    say(`已取消 ${fmtDate(cancelTarget.date)} ${cancelTarget.start} 座位 ${esc(cancelTarget.seat)} 的預約。`);
+    $('cdlg').close(); await loadDay(); showMine();
+  }catch(err){
+    $('cerr').innerHTML=`<div class="msg err">${esc(err.message.includes('找不到這筆預約') ? '學號或姓名不符，或這筆預約已經取消。' : err.message)}</div>`; reload();
+  }
+  finally{ btn.disabled=false; btn.textContent='取消預約'; }
+};
 const derr = t => { $('derr').innerHTML = `<div class="msg err">${t}</div>`; };
 $('form').onsubmit = async e=>{
   e.preventDefault();
@@ -385,7 +433,7 @@ $('form').onsubmit = async e=>{
 const KEYMAP = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
 const typing = t => t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
 addEventListener('keydown',e=>{
-  if($('dlg').open || typing(e.target)) return;
+  if($('dlg').open || $('cdlg').open || typing(e.target)) return;
   const d=KEYMAP[e.key];
   if(d){ e.preventDefault(); if(!held.includes(d)) held.push(d); }
   else if(e.key===' '||e.key==='Enter'){ if(e.target.tagName==='BUTTON') return; e.preventDefault(); trySit(); }
@@ -408,7 +456,7 @@ function tileFromEvent(e){
 cv.addEventListener('click',e=>{
   if(player.moving) return;
   const [x,y]=tileFromEvent(e), s=seatAtPos.get(y*W+x);
-  if(s && booked.has(s.id)){ const b=booked.get(s.id); say(`${s.id} 已被預約（${isMine(b)?'我':esc(b.cls)+' '+esc(mask(b.name))}，${b.start}–${b.end}）。`,false); return; }
+  if(s && booked.has(s.id)){ openCancel(booked.get(s.id), s.id); return; }
   if(x===player.tx&&y===player.ty){ if(s) trySit(); return; }
   const p=findPath(x,y);
   if(!p){ return; }
