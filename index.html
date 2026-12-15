@@ -157,6 +157,7 @@
 // ★ 預約資料要存到 Google 試算表：把 Apps Script「網頁應用程式」的網址貼在下面（做法見 apps-script/設定教學.md）。
 //   留空 = 單機測試模式（資料只存在這台電腦的瀏覽器，別人看不到）。
 const API_URL = 'https://script.google.com/macros/s/AKfycbw0z3Yhj1kmg7e4HvA3mvkeLJXM5O0WTfVSPGUvZtp4-H7wpz6PWKi6905hJ02wgKMbxA/exec';
+const BOOK_DEADLINE = '17:00';   // 預約截止：自習日「前一天」的這個時間之後就不能預約（後端也會檢查）
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 // ★ 圖書館只在「段考自習日」開放（平常不開放），而且只開放週一～週五。
 //   學生隨時都可以上來預約這些自習日的座位。請把下面改成學校實際的自習日期：
@@ -279,6 +280,10 @@ async function loadDay(){                    // 重新抓目前選的那一天�
 const reload = () => loadDay().catch(e=>say(esc(e.message),false));
 const view = () => ({date:$('date').value, start:$('tstart').value, end:$('tend').value});
 
+function deadlinePassed(v){
+  const [y,m,d]=v.split('-').map(Number), [h,mi]=BOOK_DEADLINE.split(':').map(Number);
+  return new Date() >= new Date(y,m-1,d-1,h,mi);
+}
 // 哪些日子可以預約：自習日（段考期間）∩ 週一～週五 − 休館日；已過去的日子不列
 function openDays(){
   const out=[], now=new Date(), todayStr=iso(now), late=now.getHours()*60+now.getMinutes()>=toMin(CLOSE);
@@ -384,12 +389,13 @@ function updateHint(){
   else if(booked.has(s.id)) el.textContent = `✅ 你坐在 ${s.id}，已預約（${booked.get(s.id).cls} ${booked.get(s.id).name}）。想取消的話，點一下這張椅子。`;
   else el.textContent = `🪑 你站在空椅子 ${s.id} 上，按「空白鍵」或點「坐下預約」就能登記。`;
 }
-function fillSelects(){
-  const opts = $('date').innerHTML;
-  $('fdate').innerHTML = opts;
+function fillSelects(){                    // 預約表單裡只列「還沒截止」的日子
+  $('fdate').innerHTML = '';
+  [...$('date').options].filter(o=>o.value && !deadlinePassed(o.value)).forEach(o=>$('fdate').add(new Option(o.dataset.label||o.text,o.value)));
 }
 function trySit(){
   if(closedNow){ say('目前沒有可預約的自習日，圖書館閱覽室平常不開放。',false); return; }
+  if(deadlinePassed($('date').value)){ say(`🔒 ${fmtDate($('date').value)} 的預約已經截止（前一天 ${BOOK_DEADLINE} 截止）。如需協助請洽圖書館老師。`,false); return; }
   const s = curSeat();
   if(!s){ say('請先走到一張空椅子上。',false); return; }
   if(booked.has(s.id)){ say(isMine(booked.get(s.id)) ? `這是你預約的座位 ${s.id}。想取消的話，點一下地圖上的這張椅子就可以。` : `${s.id} 在這段時間已經有人預約了。`,false); return; }
@@ -442,6 +448,7 @@ $('form').onsubmit = async e=>{
   const cls=$('fcls').value.trim(), sid=$('fsid').value.trim(), name=$('fname').value.trim();
   const nb={date:$('fdate').value, start:$('fstart').value, end:$('fend').value};
   if(!cls||!sid||!name||!pendingSeat) return;
+  if(deadlinePassed(nb.date)){ derr(`${fmtDate(nb.date)} 的預約已經截止（前一天 ${BOOK_DEADLINE} 截止）。`); return; }
   if(toMin(nb.start)<toMin(OPEN) || toMin(nb.end)>toMin(CLOSE)){ derr(`預約時間只能在 ${OPEN}–${CLOSE} 之間。`); return; }
   if(toMin(nb.end)<=toMin(nb.start)){ derr('結束時間要晚於開始時間。'); return; }
   const btn=$('form').querySelector('[type=submit]'); btn.disabled=true; btn.textContent='送出中…';
@@ -796,15 +803,19 @@ function setClosed(html){
     setClosed(`🔒 目前沒有可預約的自習日，閱覽室平常不開放。${dbg}${nxt?`下一次自習日：<b>${esc(nxt.name)}</b>（${esc(nxt.from)} ～ ${esc(nxt.to)}）。`:'尚未公布下一次段考自習日期。'}`);
     refresh(); return;
   }
-  days.forEach(({d})=>$('date').add(new Option(`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, iso(d))));
+  days.forEach(({d})=>{
+    const label=`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`, o=new Option(deadlinePassed(iso(d)) ? label+'・已截止' : label, iso(d));
+    o.dataset.label=label; $('date').add(o);
+  });
+  const firstOpen=[...$('date').options].find(o=>o.value && !deadlinePassed(o.value)); if(firstOpen) $('date').value=firstOpen.value;   // 預設選第一個還能預約的日子
   fillSelects();
   const ds=days.map(({d})=>`${d.getMonth()+1}/${d.getDate()}`).join('、');
-  $('note').textContent=`📅 圖書館自習日：${ds}（每天 ${OPEN}–${CLOSE}），現在就可以預約這幾天的座位。地圖顯示的是你選的這段時間裡還有哪些空位。`;
+  $('note').textContent=`📅 圖書館自習日：${ds}（每天 ${OPEN}–${CLOSE}），現在就可以預約這幾天的座位（每一天預約到前一天 ${BOOK_DEADLINE} 截止）。地圖顯示的是你選的這段時間裡還有哪些空位。`;
   $('sit').disabled=false;
   await reload();
   setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
-<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v3.6（書櫃緊貼座位）</p>
+<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v4.0（前一天截止）</p>
 </body>
 </html>

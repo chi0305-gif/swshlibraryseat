@@ -15,6 +15,7 @@ const SEAT_PREFIXES = 'ABCDEF', SEATS_PER_TABLE = 10;   // A01–F10，共 60 �
 const SHEET_BOOK = '預約', SHEET_PERIOD = '自習日', SHEET_CLOSED = '休館日', SHEET_ROSTER = '名單';
 const HEAD = ['登記時間', '日期', '開始', '結束', '座位', '班級', '學號', '姓名', '狀態', '取消時間', '取消碼'];
 const C = {at: 0, date: 1, start: 2, end: 3, seat: 4, cls: 5, sid: 6, name: 7, status: 8, cancelAt: 9, code: 10};
+const BOOK_DEADLINE = '17:00';                           // 預約截止：該自習日的「前一天」這個時間之後就不能預約
 const MAX_CANCEL_FAILS = 5, FAIL_WINDOW_SEC = 600;   // 取消碼連續輸錯 5 次，鎖定 10 分鐘
 const OK = '有效', CANCELLED = '已取消';
 
@@ -65,7 +66,7 @@ function ensureSetup_() {           // 分頁不存在就自動建立（不必�
 }
 function status_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return {ok: true, service: '圖書館座位預約後端運作中', version: 'v3-取消碼', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length};
+  return {ok: true, service: '圖書館座位預約後端運作中', version: 'v4-前一天截止', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length, bookDeadline: '前一天 ' + BOOK_DEADLINE};
 }
 function handle_(p) {
   try {
@@ -95,6 +96,14 @@ function txt_(v, fmt) {            // 儲存格內容轉文字（萬一被轉成
   return String(v == null ? '' : v).trim();
 }
 function weekday_(dateStr) { const a = dateStr.split('-').map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2])).getUTCDay(); }
+function prevDay_(dateStr) {       // 前一天（日曆上的前一天，例如週一的前一天是週日）
+  const a = dateStr.split('-').map(Number);
+  return Utilities.formatDate(new Date(Date.UTC(a[0], a[1] - 1, a[2] - 1, 12)), 'UTC', 'yyyy-MM-dd');
+}
+function deadlinePassed_(dateStr) {
+  const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  return now >= prevDay_(dateStr) + ' ' + BOOK_DEADLINE;
+}
 function validSeat_(id) {
   const m = /^([A-Z])(\d{2})$/.exec(id);
   return !!m && SEAT_PREFIXES.indexOf(m[1]) >= 0 && Number(m[2]) >= 1 && Number(m[2]) <= SEATS_PER_TABLE;
@@ -178,6 +187,7 @@ function book_(p) {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), nowMin = toMin_(Utilities.formatDate(new Date(), TZ, 'HH:mm'));
   if (date < today) fail_('不能預約已經過去的日子');
   if (date === today && nowMin >= toMin_(CLOSE)) fail_('今天的開放時間已經結束');
+  if (deadlinePassed_(date)) fail_('這一天的預約已經截止（前一天 ' + BOOK_DEADLINE + ' 截止），如需協助請洽圖書館老師');
   if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) fail_('時間格式不正確');
   const s = toMin_(start), e = toMin_(end), o = toMin_(OPEN), c = toMin_(CLOSE);
   if (s < o || e > c) fail_('預約時間只能在 ' + OPEN + '–' + CLOSE + ' 之間');
