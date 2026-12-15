@@ -274,6 +274,15 @@ function blocked(x,y){
   if(s && booked.has(s.id) && !(x===player.tx && y===player.ty)) return true;
   return false;
 }
+// 椅子只能當終點，而且只能從椅背後面（走道那一側）走進去、走出來；不能走在一排椅子上
+function canStep(x,y,nx,ny){
+  if(blocked(nx,ny)) return false;
+  const dy=ny-y, dx=nx-x;
+  const to=seatAtPos.get(ny*W+nx), from=seatAtPos.get(y*W+x);
+  if(to   && !(dx===0 && dy===(to.face==='down'?1:-1))) return false;      // 進椅子：上排椅子從上方進、下排椅子從下方進
+  if(from && !(dx===0 && dy===(from.face==='down'?-1:1))) return false;    // 離開椅子：往走道那一側退出
+  return true;
+}
 function respawn(){
   Object.assign(player,{tx:SPAWN.x,ty:SPAWN.y,fx:SPAWN.x,fy:SPAWN.y,t:1,moving:false,dir:'up'});
   path=[]; walkTarget=null; updateHint();
@@ -286,7 +295,8 @@ function findPath(gx,gy){
     if(x===gx&&y===gy) break;
     for(const [dx,dy] of Object.values(DIRS)){
       const nx=x+dx, ny=y+dy, k=key(nx,ny);
-      if(prev.has(k)||blocked(nx,ny)) continue;
+      if(prev.has(k)||!canStep(x,y,nx,ny)) continue;
+      if(seatAtPos.has(ny*W+nx) && !(nx===gx&&ny===gy)) continue;      // 椅子只能是終點，不能穿過
       prev.set(k,[x,y]); q.push([nx,ny]);
     }
   }
@@ -311,7 +321,7 @@ function update(dt){
     if(dirName){
       player.dir = dirName;
       nx = player.tx+DIRS[dirName][0]; ny = player.ty+DIRS[dirName][1];
-      if(!blocked(nx,ny)){
+      if(canStep(player.tx,player.ty,nx,ny)){
         player.fx=player.tx; player.fy=player.ty; player.tx=nx; player.ty=ny; player.t=0; player.moving=true;
         if(path.length) path.shift();
       } else path=[];
