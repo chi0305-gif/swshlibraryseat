@@ -29,6 +29,12 @@
   .legend i{width:14px;height:14px;display:inline-block;border:2px solid #0003;border-radius:4px}
   #stage{position:relative;margin-top:10px;background:linear-gradient(#ffe3ec,#ffd1e0);border-radius:20px;padding:10px;border:3px solid #fff;box-shadow:0 0 0 3px #ffc2d6,0 6px 14px #e08aa455}
   canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:10px;touch-action:none;cursor:pointer;border:3px solid #a9774a}
+  @media (max-width:600px){            /* 手機：把邊框、留白縮小，讓地圖盡量佔滿螢幕寬度 */
+    main{padding:6px;gap:10px}
+    .card{padding:8px;border-radius:14px}
+    #stage{padding:4px;border-width:2px;border-radius:14px;box-shadow:0 0 0 2px #ffc2d6,0 4px 10px #e08aa455}
+    canvas{border-width:2px;border-radius:8px}
+  }
   #tip{position:absolute;pointer-events:none;background:#4a3b3bdd;color:#fff;font-size:12px;padding:4px 10px;border-radius:999px;display:none;white-space:nowrap;transform:translate(-50%,-140%)}
   #hint{margin-top:10px;font-size:14px;min-height:22px;background:#fff7e0;border-radius:12px;padding:8px 12px}
   .ctrl{display:flex;align-items:center;gap:18px;margin-top:10px;flex-wrap:wrap}
@@ -64,7 +70,7 @@
       <span>🧍 你是戴紅帽的小人</span>
     </div>
     <div id="stage">
-      <canvas id="cv" width="672" height="512"></canvas>
+      <canvas id="cv" width="544" height="512"></canvas>
       <div id="tip"></div>
     </div>
     <div id="hint"></div>
@@ -166,10 +172,10 @@ const KEY = 'swsh-library-bookings-v4';   // v4：班級＋學號＋姓名＋起
 // 座位編號：A01–A05 為桌子上側（由左到右），A06–A10 為下側（與 A01–A05 面對面）
 const TABLE_LEN = 5;
 const TABLES = [
-  {x:3,  y:4,  prefix:'A'}, {x:3,  y:8,  prefix:'B'}, {x:3,  y:12, prefix:'C'},   // 走道左側
-  {x:13, y:4,  prefix:'D'}, {x:13, y:8,  prefix:'E'}, {x:13, y:12, prefix:'F'},   // 走道右側
+  {x:2,  y:4,  prefix:'A'}, {x:2,  y:8,  prefix:'B'}, {x:2,  y:12, prefix:'C'},   // 走道左側
+  {x:10, y:4,  prefix:'D'}, {x:10, y:8,  prefix:'E'}, {x:10, y:12, prefix:'F'},   // 走道右側
 ];
-const SPAWN = {x:10, y:14};      // 進門出生點
+const SPAWN = {x:8, y:14};      // 進門出生點
 const THEMES = {                 // 每一排一個顏色
   A:{rug:'#bfe8d3',rug2:'#d9f3e6',chair:'#6fcf9f',chairD:'#3fa97a'},
   B:{rug:'#ffd0de',rug2:'#ffe6ee',chair:'#ff9fbd',chairD:'#e0698f'},
@@ -184,13 +190,14 @@ const SKY = [   // 窗外天色：17:50–18:30 黃昏，之後夜晚
 ];
 
 // ===== 地圖資料 =====
-const TS = 32, W = 21, H = 16;
-const RIGHT_SHELF_X = 19;        // 右側書櫃從這一欄開始（19、20 兩欄）
-const PLANTS = [[1,2],[18,2],[1,14],[18,14]], CAT = [8,14];
+const TS = 32, W = 17, H = 16;
+const RIGHT_SHELF_X = 16;        // 右側書櫃只有最右邊一欄
+const DOOR_X = 8;                // 入口在正中間（走道 7–9 三格寬）
+const PLANTS = [[1,2],[15,2],[1,14],[15,14]], CAT = [9,13];
 const solid = Array.from({length:H},()=>Array(W).fill(false));
 const seats = [], seatAtPos = new Map(), seatById = new Map();
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  if(y<=1 || x===0 || x>=RIGHT_SHELF_X || (y===H-1 && x!==10)) solid[y][x]=true;   // 窗、牆、書櫃
+  if(y<=1 || x===0 || x>=RIGHT_SHELF_X || (y===H-1 && x!==DOOR_X)) solid[y][x]=true;   // 窗、牆、書櫃
 }
 PLANTS.forEach(([x,y])=>solid[y][x]=true); solid[CAT[1]][CAT[0]]=true;
 TABLES.forEach(t=>{
@@ -473,7 +480,14 @@ document.querySelectorAll('.dpad button').forEach(b=>{
 const cv=$('cv'), ctx=cv.getContext('2d'); ctx.imageSmoothingEnabled=false;
 function tileFromEvent(e){
   const r=cv.getBoundingClientRect();
-  return [Math.floor((e.clientX-r.left)/r.width*W), Math.floor((e.clientY-r.top)/r.height*H)];
+  const fx=(e.clientX-r.left)/r.width*W, fy=(e.clientY-r.top)/r.height*H;
+  let x=Math.floor(fx), y=Math.floor(fy);
+  if(!seatAtPos.has(y*W+x)){                       // 手指點在椅子旁邊也算點到椅子（0.8 格以內，取最近的一張）
+    let best=null, bd=0.8;
+    for(const s of seats){ const d=Math.hypot(fx-(s.x+.5), fy-(s.y+.5)); if(d<bd){ bd=d; best=s; } }
+    if(best){ x=best.x; y=best.y; }
+  }
+  return [x,y];
 }
 cv.addEventListener('click',e=>{
   if(player.moving) return;
@@ -603,9 +617,9 @@ function drawStatic(slot){
     R(x*TS,y*TS+15,TS,1,'#e9d3ad'); R(x*TS+((x+y)%2?10:22),y*TS,1,15,'#e9d3ad66'); R(x*TS+((x+y)%2?22:10),y*TS+16,1,16,'#e9d3ad66');
   }
   // 中央走道地毯
-  R(8*TS+6,2*TS,5*TS-12,(H-3)*TS,'#ffd9a8'); R(8*TS+10,2*TS,5*TS-20,(H-3)*TS,'#ffe7c4');
-  R(8*TS+6,2*TS,3,(H-3)*TS,'#f4b87a'); R(13*TS-9,2*TS,3,(H-3)*TS,'#f4b87a');
-  for(let y=2*TS+8;y<(H-1)*TS;y+=16){ R(10*TS+14,y,4,4,'#f4b87a'); }
+  R(7*TS+6,2*TS,3*TS-12,(H-3)*TS,'#ffd9a8'); R(7*TS+10,2*TS,3*TS-20,(H-3)*TS,'#ffe7c4');
+  R(7*TS+6,2*TS,3,(H-3)*TS,'#f4b87a'); R(10*TS-9,2*TS,3,(H-3)*TS,'#f4b87a');
+  for(let y=2*TS+8;y<(H-1)*TS;y+=16){ R(8*TS+14,y,4,4,'#f4b87a'); }
   // 各排小地毯
   TABLES.forEach(t=>{
     const th=THEMES[t.prefix], x0=(t.x-1)*TS, y0=(t.y-1)*TS, w=(TABLE_LEN+2)*TS, h=3*TS;
@@ -618,7 +632,7 @@ function drawStatic(slot){
   });
   // 陽光／月光
   g.fillStyle = sk.night ? 'rgba(160,185,255,0.12)' : 'rgba(255,240,170,0.22)';
-  for(let i=0;i<5;i++){ const x0=(1+i*4)*TS+4;
+  for(let i=0;i<4;i++){ const x0=(1+i*4)*TS+4;
     g.beginPath(); g.moveTo(x0,2*TS); g.lineTo(x0+3*TS-8,2*TS); g.lineTo(x0+3*TS+20,2*TS+96); g.lineTo(x0+28,2*TS+96); g.fill(); }
   [3,7,11].forEach(y0=>{ g.beginPath(); g.moveTo(TS,y0*TS+4); g.lineTo(TS,(y0+3)*TS-4); g.lineTo(TS+84,(y0+3)*TS+22); g.lineTo(TS+84,y0*TS+30); g.fill(); });
   // 牆
@@ -631,14 +645,14 @@ function drawStatic(slot){
   R(0,2*TS-4,W*TS,4,'#e5cda3'); R(0,0,W*TS,3,'#f3dfba');                 // 踢腳線／天花線
   for(let y=2;y<H-1;y++){ R(TS-3,y*TS,3,TS,'#00000010'); }
   // 窗戶
-  [1,5,9,13,17].forEach((x0,i)=>windowTop(x0,i,sk));
+  [1,5,9,13].forEach((x0,i)=>windowTop(x0,i,sk));
   [3,7,11].forEach((y0,i)=>windowLeft(y0,i,sk));
   // 下牆：標語與入口
-  R(3*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(3*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');
-  TX('🤫 請保持安靜',3*TS+5*TS/2,(H-1)*TS+21,'bold 12px sans-serif','#fff');
-  R(13*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(13*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');                    // 入口右邊：禁止飲食
-  TX('🚫 禁止飲食',13*TS+5*TS/2,(H-1)*TS+21,'bold 12px sans-serif','#fff');
-  const dx=10*TS, dy=(H-1)*TS;
+  R(2*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(2*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');
+  TX('🤫 請保持安靜',2*TS+5*TS/2,(H-1)*TS+21,'bold 12px sans-serif','#fff');
+  R(10*TS,(H-1)*TS+7,5*TS,19,'#c08c5a'); R(10*TS+2,(H-1)*TS+9,5*TS-4,15,'#d9a671');                    // 入口右邊：禁止飲食
+  TX('🚫 禁止飲食',10*TS+5*TS/2,(H-1)*TS+21,'bold 12px sans-serif','#fff');
+  const dx=DOOR_X*TS, dy=(H-1)*TS;
   R(dx,dy,TS,TS,'#7a4a28'); R(dx+3,dy,TS-6,TS,'#c58a4f'); R(dx+5,dy+2,TS-10,TS-2,'#d79d62');
   R(dx+16,dy+2,1,TS-2,'#b8793f'); R(dx+21,dy+14,3,3,'#ffe27a');
   TX('入口',dx+13,dy+16,'bold 9px sans-serif','#fff');
@@ -788,6 +802,6 @@ function setClosed(html){
   setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
-<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v3.2（取消碼）</p>
+<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v3.3（大座位版）</p>
 </body>
 </html>
