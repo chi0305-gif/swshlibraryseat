@@ -82,6 +82,7 @@
         <button class="right" data-d="right">▶</button>
       </div>
       <button id="sit">🪑 坐下預約</button>
+      <button id="snd" class="ghost" type="button" title="開／關音效">🔊 音效</button>
       <span class="stat">電腦：方向鍵／WASD 走路，空白鍵坐下。手機：用方向鈕，或直接點地圖上的位置，小人會自動走過去。</span>
     </div>
     <div id="msg"></div>
@@ -147,8 +148,9 @@
     <div id="okinfo"></div>
     <div class="stat">你的取消碼</div>
     <div id="okcode" style="font-size:44px;font-weight:800;letter-spacing:10px;color:#d6457a"></div>
-    <div class="stat">請<b>截圖或記下來</b>！之後要取消這筆預約時，需要輸入這組數字。忘記的話，請洽圖書館老師。</div>
-    <button id="okclose">我記下了</button>
+    <div class="stat">請<b>存成圖片或記下來</b>！之後要取消這筆預約時，需要輸入這組數字。忘記的話，請洽圖書館老師。</div>
+    <button id="oksave" type="button">📥 儲存成圖片（存到手機）</button>
+    <button id="okclose" class="ghost">我記下了</button>
   </div>
 </dialog>
 
@@ -356,6 +358,30 @@ function findPath(gx,gy){
   while(c && !(c[0]===sx&&c[1]===sy)){ out.unshift(c); c=prev.get(key(c[0],c[1])); }
   return out;
 }
+// ===== 可愛音效（用瀏覽器內建合成，不需要任何音檔）=====
+let audioCtx=null, soundOn=localStorage.getItem('swsh-sound')!=='off', stepN=0;
+function ac(){
+  if(!soundOn) return null;
+  try{
+    if(!audioCtx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return null; audioCtx=new A(); }
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    return audioCtx;
+  }catch(e){ return null; }
+}
+function blip(freq,delay=0,dur=0.11,vol=0.07,type='sine'){
+  const c=ac(); if(!c) return;
+  const t=c.currentTime+delay, o=c.createOscillator(), g=c.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t); o.frequency.exponentialRampToValueAtTime(freq*1.25,t+dur*0.6);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+}
+const STEP_NOTES=[784,880,988,880,784,659];            // 走路：輕輕的「噗噗」音階
+const stepSound = ()=>{ blip(STEP_NOTES[stepN++%STEP_NOTES.length],0,0.09,0.05,'triangle'); };
+const sitSound  = ()=>{ blip(659,0,0.12,0.07); blip(880,0.09,0.12,0.07); blip(1175,0.18,0.2,0.07); };   // 坐下：開心的三連音
+function paintSnd(){ $('snd').textContent = soundOn ? '🔊 音效：開' : '🔇 音效：關'; }
+$('snd').onclick = ()=>{ soundOn=!soundOn; localStorage.setItem('swsh-sound',soundOn?'on':'off'); paintSnd(); if(soundOn){ blip(880,0,0.12,0.07); } };
+paintSnd();
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{ if(soundOn) ac(); },{passive:true}));   // 手機要等使用者點一下才能發聲
 function update(dt){
   if(player.moving){
     player.t += dt*SPEED;
@@ -373,7 +399,7 @@ function update(dt){
       player.dir = dirName;
       nx = player.tx+DIRS[dirName][0]; ny = player.ty+DIRS[dirName][1];
       if(canStep(player.tx,player.ty,nx,ny)){
-        player.fx=player.tx; player.fy=player.ty; player.tx=nx; player.ty=ny; player.t=0; player.moving=true;
+        player.fx=player.tx; player.fy=player.ty; player.tx=nx; player.ty=ny; player.t=0; player.moving=true; stepSound();
         if(path.length) path.shift();
       } else path=[];
     }
@@ -404,7 +430,7 @@ function trySit(){
   const s = curSeat();
   if(!s){ say('請先走到一張空椅子上。',false); return; }
   if(booked.has(s.id)){ say(isMine(booked.get(s.id)) ? `這是你預約的座位 ${s.id}。想取消的話，點一下地圖上的這張椅子就可以。` : `${s.id} 在這段時間已經有人預約了。`,false); return; }
-  pendingSeat = s.id;
+  pendingSeat = s.id; sitSound();
   const v=view();
   $('dtitle').textContent = `預約座位 ${s.id}`;
   $('fcls').value = who ? who.cls||'' : ''; $('fsid').value = who ? who.sid : ''; $('fname').value = who ? who.name : '';
@@ -432,6 +458,41 @@ function openCancel(b, seatId, forceMine){
 }
 $('cclose').onclick = ()=>$('cdlg').close();
 $('okclose').onclick = ()=>$('okdlg').close();
+// 把取消碼做成一張小圖片，讓學生存到手機相簿（支援分享的手機會跳出分享選單，可選「儲存圖片」）
+if(!CanvasRenderingContext2D.prototype.roundRect){      // 舊手機瀏覽器沒有圓角矩形，自己補一個
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){ this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r); this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath(); };
+}
+let ticket = null;
+function makeTicket(t){
+  const c=document.createElement('canvas'), w=600, h=720; c.width=w; c.height=h; const x=c.getContext('2d');
+  const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const g2=x.createLinearGradient(0,0,w,h); g2.addColorStop(0,'#8fdcbc'); g2.addColorStop(1,'#ffb3cb'); x.fillStyle=g2; x.fillRect(0,0,w,h);
+  x.fillStyle='#fff'; x.beginPath(); x.roundRect(30,30,w-60,h-60,36); x.fill();
+  x.textAlign='center'; x.fillStyle='#4a3b3b';
+  x.font=`bold 34px ${FONT}`; x.fillText('📚 SWSH四維圖書館',w/2,110);
+  x.font=`26px ${FONT}`; x.fillStyle='#8a7a7a'; x.fillText('自習座位預約・取消碼',w/2,155);
+  x.fillStyle='#f4fbf7'; x.beginPath(); x.roundRect(70,190,w-140,150,24); x.fill();
+  x.fillStyle='#2a7a55'; x.font=`bold 40px ${FONT}`; x.fillText(`${fmtDate(t.date)}（${WD[new Date(t.date+'T00:00:00').getDay()]}）`,w/2,250);
+  x.font=`32px ${FONT}`; x.fillStyle='#4a3b3b'; x.fillText(`${t.start}–${t.end}　座位 ${t.seat}`,w/2,305);
+  x.fillStyle='#8a7a7a'; x.font=`26px ${FONT}`; x.fillText('取消碼',w/2,400);
+  x.fillStyle='#d6457a'; x.font=`bold 120px ${FONT}`; x.fillText(t.code.split('').join(' '),w/2,520);
+  const [yy,mm,dd]=t.date.split('-').map(Number), p=new Date(yy,mm-1,dd-1);
+  x.fillStyle='#8a7a7a'; x.font=`24px ${FONT}`;
+  x.fillText(`${p.getMonth()+1}月${p.getDate()}日 ${CANCEL_DEADLINE} 前可自行取消`,w/2,590);
+  x.fillText('請妥善保管，忘記請洽圖書館老師',w/2,630);
+  return c;
+}
+$('oksave').onclick = async ()=>{
+  if(!ticket) return;
+  const blob = await new Promise(r=>makeTicket(ticket).toBlob(r,'image/png'));
+  const name = `cancel-code-${ticket.date.slice(5)}-${ticket.seat}.png`, file = new File([blob],name,{type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],title:'圖書館座位取消碼'}); return; }catch(e){ if(e.name==='AbortError') return; }
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('oksave').textContent='✅ 已下載（請到「下載」或相簿查看）';
+};
 $('cform').onsubmit = async e=>{
   e.preventDefault();
   if(!cancelTarget) return;
@@ -466,7 +527,8 @@ $('form').onsubmit = async e=>{
     who={cls,sid,name}; $('qsid').value=sid; $('qname').value=name;
     $('date').value=nb.date; $('tstart').value=nb.start; $('tend').value=nb.end;
     $('dlg').close();                       // 先顯示取消碼，再慢慢更新畫面（避免重新整理失敗或太慢時看不到取消碼）
-    if(code){ $('okinfo').textContent=`${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}`; $('okcode').textContent=code; $('okdlg').showModal();
+    if(code){ ticket={date:nb.date,start:nb.start,end:nb.end,seat:pendingSeat,code}; $('oksave').textContent='📥 儲存成圖片（存到手機）';
+      $('okinfo').textContent=`${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${pendingSeat}`; $('okcode').textContent=code; $('okdlg').showModal();
       say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}（${esc(cls)} ${esc(sid)} ${esc(name)}）　取消碼：<b>${esc(code)}</b>`); }
     else if(USE_API) say(`⚠️ 預約已經成功，但系統<b>沒有回傳取消碼</b>：後端程式可能還沒更新到最新版，請通知圖書館老師重新部署 Apps Script。${esc(pendingSeat)} 的預約仍然有效，目前只能請老師協助取消。`,false);
     else say(`✅ 預約成功：${fmtDate(nb.date)} ${nb.start}–${nb.end} 座位 ${esc(pendingSeat)}`);
@@ -825,6 +887,6 @@ function setClosed(html){
   setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
-<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v5.0（取消截止）</p>
+<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v5.1（音效・存取消碼）</p>
 </body>
 </html>
