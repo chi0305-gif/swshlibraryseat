@@ -158,6 +158,7 @@
 //   留空 = 單機測試模式（資料只存在這台電腦的瀏覽器，別人看不到）。
 const API_URL = 'https://script.google.com/macros/s/AKfycbw0z3Yhj1kmg7e4HvA3mvkeLJXM5O0WTfVSPGUvZtp4-H7wpz6PWKi6905hJ02wgKMbxA/exec';
 const BOOK_DEADLINE = '17:00';   // 預約截止：自習日「前一天」的這個時間之後就不能預約（後端也會檢查）
+const CANCEL_DEADLINE = '23:59';   // 取消截止：自習日「前一天」的這個時間之後學生就不能自己取消（後端也會檢查）
 const OPEN = '17:50', CLOSE = '20:30', STEP = 10;   // 只能預約的時間區間（每 10 分鐘一格）
 // ★ 圖書館只在「段考自習日」開放（平常不開放），而且只開放週一～週五。
 //   學生隨時都可以上來預約這些自習日的座位。請把下面改成學校實際的自習日期：
@@ -283,6 +284,10 @@ const view = () => ({date:$('date').value, start:$('tstart').value, end:$('tend'
 function deadlinePassed(v){
   const [y,m,d]=v.split('-').map(Number), [h,mi]=BOOK_DEADLINE.split(':').map(Number);
   return new Date() >= new Date(y,m-1,d-1,h,mi);
+}
+function cancelClosed(v){
+  const [y,m,d]=v.split('-').map(Number), [h,mi]=CANCEL_DEADLINE.split(':').map(Number);
+  return new Date() > new Date(y,m-1,d-1,h,mi,59);
 }
 // 哪些日子可以預約：自習日（段考期間）∩ 週一～週五 − 休館日；已過去的日子不列
 function openDays(){
@@ -412,10 +417,14 @@ $('dcancel').onclick = ()=>$('dlg').close();
 let cancelTarget = null;
 function openCancel(b, seatId, forceMine){
   const mine = forceMine || isMine(b);
+  if(cancelClosed(b.date)){
+    say(mine ? `🔒 ${fmtDate(b.date)} 的取消已經截止（前一天 ${CANCEL_DEADLINE} 截止）。如需取消請洽圖書館老師。` : `${seatId} 在這段時間已經有人預約了。`, false);
+    return;
+  }
   cancelTarget = {date:b.date, start:b.start, seat:seatId};
   $('ctitle').textContent = mine ? `取消座位 ${seatId} 的預約？` : `座位 ${seatId} 已被預約`;
   $('cinfo').innerHTML = `<div>${fmtDate(b.date)} ${esc(b.start)}–${esc(b.end)}${mine&&!b.cls?'':'｜'+esc(b.cls||'')+(mine?'':' '+esc(mask(b.name)))}</div>`+
-    `<div class="stat" style="margin-top:4px">${mine?'輸入取消碼後，座位會立刻釋出給其他同學。':'如果是你預約的，輸入學號、姓名和取消碼就能取消。'}</div>`;
+    `<div class="stat" style="margin-top:4px">${mine?'輸入取消碼後，座位會立刻釋出給其他同學。（取消到前一天 '+CANCEL_DEADLINE+' 截止）':'如果是你預約的，輸入學號、姓名和取消碼就能取消。'}</div>`;
   $('cwho').style.display = mine ? 'none' : 'grid';
   $('csid').value = who ? who.sid : ''; $('cname').value = who ? who.name : ''; $('ccode').value = '';
   $('cerr').innerHTML=''; held.length=0; path=[]; say('');
@@ -816,6 +825,6 @@ function setClosed(html){
   setInterval(()=>{ if(USE_API && !document.hidden && !closedNow) loadDay().catch(()=>{}); }, 20000);   // 定時更新別人的預約
 })();
 </script>
-<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v4.0（前一天截止）</p>
+<p style="text-align:center;color:#b9a9c4;font-size:12px;margin:16px 0">網頁版本 v5.0（取消截止）</p>
 </body>
 </html>

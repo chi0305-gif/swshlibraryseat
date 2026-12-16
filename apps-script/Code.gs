@@ -16,6 +16,7 @@ const SHEET_BOOK = '預約', SHEET_PERIOD = '自習日', SHEET_CLOSED = '休館�
 const HEAD = ['登記時間', '日期', '開始', '結束', '座位', '班級', '學號', '姓名', '狀態', '取消時間', '取消碼'];
 const C = {at: 0, date: 1, start: 2, end: 3, seat: 4, cls: 5, sid: 6, name: 7, status: 8, cancelAt: 9, code: 10};
 const BOOK_DEADLINE = '17:00';                           // 預約截止：該自習日的「前一天」這個時間之後就不能預約
+const CANCEL_DEADLINE = '23:59';                         // 取消截止：該自習日的「前一天」這個時間之後學生就不能自己取消
 const MAX_CANCEL_FAILS = 5, FAIL_WINDOW_SEC = 600;   // 取消碼連續輸錯 5 次，鎖定 10 分鐘
 const OK = '有效', CANCELLED = '已取消';
 
@@ -66,7 +67,7 @@ function ensureSetup_() {           // 分頁不存在就自動建立（不必�
 }
 function status_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return {ok: true, service: '圖書館座位預約後端運作中', version: 'v4-前一天截止', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length, bookDeadline: '前一天 ' + BOOK_DEADLINE};
+  return {ok: true, service: '圖書館座位預約後端運作中', version: 'v5-取消截止', file: ss.getName(), tabs: ss.getSheets().map(x => x.getName()), periods: periods_().length, bookDeadline: '前一天 ' + BOOK_DEADLINE, cancelDeadline: '前一天 ' + CANCEL_DEADLINE};
 }
 function handle_(p) {
   try {
@@ -103,6 +104,10 @@ function prevDay_(dateStr) {       // 前一天（日曆上的前一天，例如
 function deadlinePassed_(dateStr) {
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
   return now >= prevDay_(dateStr) + ' ' + BOOK_DEADLINE;
+}
+function cancelClosed_(dateStr) {
+  const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  return now > prevDay_(dateStr) + ' ' + CANCEL_DEADLINE;
 }
 function validSeat_(id) {
   const m = /^([A-Z])(\d{2})$/.exec(id);
@@ -226,6 +231,7 @@ function cancel_(p) {
   const date = String(p.date || ''), start = String(p.start || ''), seat = String(p.seat || '');
   if (!sid || !name) fail_('請輸入學號和姓名');
   if (!/^\d{4}$/.test(code)) fail_('請輸入 4 位數的取消碼');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date) && cancelClosed_(date)) fail_('這一天的取消已經截止（前一天 ' + CANCEL_DEADLINE + ' 截止），如需取消請洽圖書館老師');
   const cache = CacheService.getScriptCache(), key = 'cancelfail_' + sid;
   const fails = Number(cache.get(key) || 0);
   if (fails >= MAX_CANCEL_FAILS) fail_('輸入錯誤太多次，請 10 分鐘後再試，或洽圖書館老師協助取消');
